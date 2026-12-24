@@ -54,10 +54,10 @@ jobs:
       - name: Notify ntfy on Success
         if: success()
         env:
-          NTFY_URL: ${{ secrets.NTFY_URL }}
+          NTFY_CI_URL: ${{ secrets.NTFY_CI_URL }}
         run: |
-          if [[ -z "$NTFY_URL" ]]; then
-            echo "NTFY_URL secret is not set; skipping ntfy notification."
+          if [[ -z "$NTFY_CI_URL" ]]; then
+            echo "NTFY_CI_URL secret is not set; skipping ntfy notification."
             exit 0
           fi
           VERSION="${{ steps.ver.outputs.version }}"
@@ -67,7 +67,7 @@ jobs:
             -H "Priority: default" \
             -H "Tags: package,green_circle" \
             -H "Actions: view, Maven Central, https://central.sonatype.com/artifact/com.luixtech/luix-spring-boot-starter/${VERSION}" \
-            --data-binary @- "$NTFY_URL" <<EOF
+            --data-binary @- "$NTFY_CI_URL" <<EOF
           Artifacts: com.luixtech:luix-core & luix-spring-boot-starter (${VERSION})
           Auto-publish to Maven Central triggered.
           Duration: ${DURATION}
@@ -76,10 +76,10 @@ jobs:
       - name: Notify ntfy on Failure
         if: failure()
         env:
-          NTFY_URL: ${{ secrets.NTFY_URL }}
+          NTFY_CI_URL: ${{ secrets.NTFY_CI_URL }}
         run: |
-          if [[ -z "$NTFY_URL" ]]; then
-            echo "NTFY_URL secret is not set; skipping ntfy notification."
+          if [[ -z "$NTFY_CI_URL" ]]; then
+            echo "NTFY_CI_URL secret is not set; skipping ntfy notification."
             exit 0
           fi
           VERSION="${{ steps.ver.outputs.version }}"
@@ -89,7 +89,7 @@ jobs:
             -H "Priority: high" \
             -H "Tags: red_circle" \
             -H "Actions: view, View Logs, ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}" \
-            --data-binary @- "$NTFY_URL" <<EOF
+            --data-binary @- "$NTFY_CI_URL" <<EOF
           Release ${VERSION:-unknown} failed to publish to Maven Central.
           Duration: ${DURATION}
           Check GitHub Actions logs for details.
