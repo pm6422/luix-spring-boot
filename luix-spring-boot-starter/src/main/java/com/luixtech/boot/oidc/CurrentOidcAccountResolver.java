@@ -15,7 +15,7 @@ import java.util.Optional;
  *
  * <p>Prefers the account cached on the active {@link HttpServletRequest} by {@link OidcUserSessionSyncFilter}
  * (zero extra database queries per request), falling back to {@link OidcAccountStore} lookup by OIDC subject
- * and case-insensitive email.
+ * and case-insensitive verified email.
  *
  * @param <U> application user type implementing {@link OidcAccount}
  */
@@ -54,7 +54,7 @@ public class CurrentOidcAccountResolver<U extends OidcAccount> {
 
         String subject = PassportOidcSupport.resolveSubject(authentication);
         String email = (authentication.getPrincipal() instanceof OAuth2User oauth2User)
-                ? oauth2User.getAttribute("email")
+                ? OidcUserClaims.verifiedEmail(oauth2User)
                 : null;
 
         Optional<U> bySub = (subject != null && !subject.isBlank())
@@ -63,7 +63,7 @@ public class CurrentOidcAccountResolver<U extends OidcAccount> {
         if (bySub.isPresent()) {
             return bySub;
         }
-        if (email != null && !email.isBlank()) {
+        if (email != null) {
             return accountStore.findByEmailIgnoreCase(email);
         }
         return Optional.empty();

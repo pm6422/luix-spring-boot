@@ -9,7 +9,9 @@ import org.springframework.security.oauth2.core.user.OAuth2User;
  * Normalized user identity claims extracted from an OIDC / OAuth2 principal (such as Logto / Luixtech Passport).
  *
  * @param subject     stable OIDC {@code sub} identifier (never null or blank)
- * @param email       user email address, or {@code null} if absent
+ * @param email       verified user email address, or {@code null} if absent or not reported as verified
+ *                    ({@code email_verified} must be {@code true}); it is used to match existing accounts,
+ *                    so an unverified address must never get here
  * @param displayName resolved display name (falls back from {@code name} -> {@code preferred_username}/{@code username} -> email local-part -> {@code subject})
  * @param picture     avatar URL, or {@code null} if absent
  */
@@ -23,7 +25,7 @@ public record OidcUserClaims(String subject, String email, String displayName, S
         if (sub == null) {
             throw new OAuth2AuthenticationException(new OAuth2Error("missing_subject"), "OIDC user has no subject claim");
         }
-        String email = trimToNull(oidcUser.getEmail());
+        String email = verifiedEmail(oidcUser);
         String displayName = firstNonBlank(
                 oidcUser.getFullName(),
                 oidcUser.getPreferredUsername(),
@@ -45,7 +47,7 @@ public record OidcUserClaims(String subject, String email, String displayName, S
         if (sub == null) {
             throw new OAuth2AuthenticationException(new OAuth2Error("missing_subject"), "OAuth2 user has no subject claim");
         }
-        String email = trimToNull(oauth2User.getAttribute("email"));
+        String email = verifiedEmail(oauth2User);
         String displayName = firstNonBlank(
                 oauth2User.getAttribute("name"),
                 oauth2User.getAttribute("preferred_username"),
@@ -64,6 +66,17 @@ public record OidcUserClaims(String subject, String email, String displayName, S
             return email;
         }
         return subject + "@" + fallbackDomain;
+    }
+
+    /**
+     * Returns the {@code email} attribute if {@code email_verified} is {@code true}, otherwise {@code null}.
+     */
+    static String verifiedEmail(OAuth2User user) {
+        Object verified = user.getAttribute("email_verified");
+        if (verified == null || !Boolean.parseBoolean(verified.toString().trim())) {
+            return null;
+        }
+        return trimToNull(user.getAttribute("email"));
     }
 
     private static String emailLocalPart(String email) {

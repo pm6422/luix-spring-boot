@@ -56,6 +56,19 @@ class CurrentOidcAccountResolverTest {
     }
 
     @Test
+    void ignoresUnverifiedEmailInFallbackLookup() {
+        InMemoryAccountStore store = new InMemoryAccountStore();
+        store.save(new TestAccount("u-2", "old-sub", "bob@luixtech.com", "Bob", true, List.of("ROLE_ADMIN")));
+
+        CurrentOidcAccountResolver<TestAccount> resolver = new CurrentOidcAccountResolver<>(store, TestAccount.class);
+        OidcUser principal = PassportOidcUserServiceTest.oidcUser("new-sub", "bob@luixtech.com", "Bob", false);
+        SecurityContextHolder.getContext().setAuthentication(
+                new OAuth2AuthenticationToken(principal, List.of(new SimpleGrantedAuthority("ROLE_USER")), "passport"));
+
+        assertThat(resolver.getCurrentAccount()).isEmpty();
+    }
+
+    @Test
     void throwsWhenNoAuthenticatedUserIsFound() {
         CurrentOidcAccountResolver<TestAccount> resolver =
                 new CurrentOidcAccountResolver<>(new InMemoryAccountStore(), TestAccount.class);

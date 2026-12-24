@@ -66,6 +66,23 @@ class PassportOidcUserServiceTest {
     }
 
     @Test
+    void doesNotMatchExistingUserByUnverifiedEmail() {
+        for (Object verified : new Object[]{false, "false", null}) {
+            InMemoryAccountStore store = new InMemoryAccountStore();
+            store.save(new TestAccount("u-1", "admin-sub", "alice@luixtech.com", "Alice", true, List.of("ROLE_ADMIN")));
+
+            OidcUser loaded = new StubPassportOidcUserService(
+                    store,
+                    action -> action.get(),
+                    oidcUser("other-sub", "alice@luixtech.com", "Mallory", verified)).loadUser(null);
+
+            assertThat(loaded.getAuthorities()).extracting(a -> a.getAuthority()).containsExactly("ROLE_USER");
+            assertThat(store.findBySubject("admin-sub")).isPresent();
+            assertThat(store.findBySubject("other-sub").orElseThrow().getEmail()).isNull();
+        }
+    }
+
+    @Test
     void blocksDisabledUserWithAccountDisabledError() {
         InMemoryAccountStore store = new InMemoryAccountStore();
         store.save(new TestAccount("u-1", "sub-disabled", "blocked@luixtech.com", "Blocked", false, List.of("ROLE_USER")));
@@ -82,8 +99,15 @@ class PassportOidcUserServiceTest {
     }
 
     static OidcUser oidcUser(String sub, String email, String name) {
+        return oidcUser(sub, email, name, true);
+    }
+
+    static OidcUser oidcUser(String sub, String email, String name, Object emailVerified) {
         Instant now = Instant.now();
-        Map<String, Object> claims = Map.of("sub", sub, "email", email, "name", name);
+        Map<String, Object> claims = new LinkedHashMap<>(Map.of("sub", sub, "email", email, "name", name));
+        if (emailVerified != null) {
+            claims.put("email_verified", emailVerified);
+        }
         OidcIdToken token = new OidcIdToken("token-val", now, now.plusSeconds(3600), claims);
         return new DefaultOidcUser(List.of(), token, "sub");
     }

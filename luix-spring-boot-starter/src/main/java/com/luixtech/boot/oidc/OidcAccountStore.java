@@ -17,7 +17,7 @@ public interface OidcAccountStore<U extends OidcAccount> {
     Optional<U> findBySubject(String subject);
 
     /**
-     * Fallback lookup by email address (case-insensitive) when no user matches {@code subject}.
+     * Fallback lookup by verified email address (case-insensitive) when no user matches {@code subject}.
      */
     Optional<U> findByEmailIgnoreCase(String email);
 

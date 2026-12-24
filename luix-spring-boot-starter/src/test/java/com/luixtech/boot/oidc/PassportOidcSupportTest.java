@@ -50,7 +50,7 @@ class PassportOidcSupportTest {
     void extractsNormalizedClaimsWithFallbacks() {
         DefaultOAuth2User user = new DefaultOAuth2User(
                 List.of(new SimpleGrantedAuthority("ROLE_USER")),
-                Map.of("sub", "sub-123", "email", "alice@luixtech.com"),
+                Map.of("sub", "sub-123", "email", "alice@luixtech.com", "email_verified", true),
                 "sub");
 
         OidcUserClaims claims = OidcUserClaims.from(user);
