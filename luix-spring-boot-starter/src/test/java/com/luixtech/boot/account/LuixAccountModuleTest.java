@@ -6,16 +6,24 @@ import com.luixtech.boot.user.AdminUserGuardException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
+import org.springframework.boot.env.YamlPropertySourceLoader;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
+import org.springframework.context.ConfigurableApplicationContext;
+import org.springframework.core.io.ByteArrayResource;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.jdbc.datasource.SingleConnectionDataSource;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.security.core.Authentication;
+import org.springframework.security.oauth2.core.OAuth2AuthenticationException;
 import org.springframework.security.oauth2.core.oidc.OidcIdToken;
 import org.springframework.security.oauth2.core.oidc.user.DefaultOidcUser;
 import org.springframework.security.oauth2.core.oidc.user.OidcUser;
 
+import java.io.IOException;
+import java.io.UncheckedIOException;
+import java.nio.charset.StandardCharsets;
 import java.time.Instant;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -109,6 +117,65 @@ class LuixAccountModuleTest {
 
         assertThat(user.isEnabled()).isTrue();
         assertThat(user.getAuthorities()).containsExactly("ROLE_VIEWER");
+    }
+
+    @Test
+    void providerRolesDecideWhoSignsInAndWithWhichRole() {
+        LuixAppUser before = service.save(service.createNewAccount(
+                new OidcUserClaims("sub-old", "old@example.com", "Old", null), true, Instant.now()));
+        assertThat(service.admitsSession(before)).isTrue();
+
+        properties.setProviderRoles(Map.of("app:admin", "ROLE_ADMIN", "app:viewer", "ROLE_VIEWER"));
+        PassportOidcUserService<LuixAppUser> signIn = new PassportOidcUserService<>(service);
+
+        // Sessions from before the change end, although the stored role is still there.
+        assertThat(service.admitsSession(before)).isFalse();
+        assertThat(service.restoresAccountFromSession()).isFalse();
+
+        // Neither roles of other applications nor names of authorities give access, and nothing is stored.
+        for (Object roles : new Object[]{null, List.of(), List.of("other:admin", "ROLE_ADMIN"), "admin"}) {
+            assertThatThrownBy(() -> signIn.syncUserOnLogin(oidcUser("sub-new", roles)))
+                    .isInstanceOf(OAuth2AuthenticationException.class)
+                    .satisfies(e -> assertThat(((OAuth2AuthenticationException) e).getError().getErrorCode())
+                            .isEqualTo(PassportOidcUserService.ACCESS_DENIED_ERROR));
+        }
+        assertThat(repository.count()).isEqualTo(1L);
+
+        LuixAppUser viewer = signIn.syncUserOnLogin(oidcUser("sub-new", List.of("app:viewer", "other:admin")));
+        assertThat(viewer.isEnabled()).isTrue();
+        assertThat(viewer.getAuthorities()).containsExactlyInAnyOrder("ROLE_VIEWER", "app:viewer");
+        assertThat(service.getApplicationRoles(viewer)).containsExactly("ROLE_VIEWER");
+        assertThat(service.admitsSession(repository.findById(viewer.getId()).orElseThrow())).isTrue();
+
+        // The next sign-in replaces the roles, in both directions.
+        LuixAppUser admin = signIn.syncUserOnLogin(oidcUser("sub-old", List.of("app:admin")));
+        assertThat(admin.getId()).isEqualTo(before.getId());
+        assertThat(admin.getAuthorities()).containsExactlyInAnyOrder("ROLE_ADMIN", "app:admin");
+        assertThat(signIn.syncUserOnLogin(oidcUser("sub-new", List.of("app:admin"))).hasAuthority("ROLE_ADMIN")).isTrue();
+        assertThat(signIn.syncUserOnLogin(oidcUser("sub-new", List.of("app:viewer"))).hasAuthority("ROLE_ADMIN")).isFalse();
+
+        // Roles cannot be edited, but users can still be disabled, and signing in does not enable them.
+        LuixUserManagementController controller = new LuixUserManagementController(service);
+        assertThat(controller.availableRoles().rolesManaged()).isTrue();
+        Authentication adminAuth = oidcAuth("sub-old", "old@example.com");
+        assertThatThrownBy(() -> service.updateUser(adminAuth, viewer.getId(), Set.of("ROLE_ADMIN"), null))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("identity provider");
+        LuixUserManagementController.UserSummary disabled = controller.updateByIdOrEmail(viewer.getId(),
+                new LuixUserManagementController.UpdateUserRequest(null, null, null, Set.of("ROLE_VIEWER"), null, false),
+                adminAuth);
+        assertThat(disabled.enabled()).isFalse();
+        assertThat(disabled.roleIds()).containsExactly("ROLE_VIEWER");
+        assertThat(signIn.syncUserOnLogin(oidcUser("sub-new", List.of("app:viewer"))).isEnabled()).isFalse();
+    }
+
+    private static OidcUser oidcUser(String sub, Object roles) {
+        Map<String, Object> claims = new HashMap<>(Map.of("sub", sub, "name", sub));
+        if (roles != null) {
+            claims.put("roles", roles);
+        }
+        return new DefaultOidcUser(List.of(),
+                new OidcIdToken("token", Instant.now(), Instant.now().plusSeconds(60), claims), "sub");
     }
 
     @Test
@@ -208,6 +275,7 @@ class LuixAccountModuleTest {
         LuixUserManagementController controller = new LuixUserManagementController(service);
         LuixUserManagementController.AvailableRolesResponse available = controller.availableRoles();
         assertThat(available.singleRole()).isFalse();
+        assertThat(available.rolesManaged()).isFalse();
         assertThat(available.roles()).containsExactly(
                 new LuixUserManagementController.RoleOption("ROLE_ADMIN", "ADMIN", "Admin"),
                 new LuixUserManagementController.RoleOption("ROLE_USER", "USER", "User"),
@@ -260,13 +328,30 @@ class LuixAccountModuleTest {
                 "luix.account.enabled=true",
                 "luix.account.default-role=ROLE_VIEWER",
                 "luix.account.available-roles=ROLE_ADMIN,ROLE_VIEWER"
+        ).withInitializer(ctx -> addYaml(ctx, """
+                luix:
+                  account:
+                    provider-roles:
+                      "[my-app:admin]": ROLE_ADMIN
+                """)
         ).run(ctx -> {
             assertThat(ctx).hasSingleBean(LuixAppUserRepository.class);
             assertThat(ctx).hasSingleBean(LuixAccountService.class);
             assertThat(ctx).hasSingleBean(PassportOidcUserService.class);
             assertThat(ctx).hasSingleBean(LuixAccountController.class);
             assertThat(ctx).hasSingleBean(LuixUserManagementController.class);
+            assertThat(ctx.getBean(LuixAccountProperties.class).getProviderRoles())
+                    .containsExactly(Map.entry("my-app:admin", "ROLE_ADMIN"));
         });
+    }
+
+    private static void addYaml(ConfigurableApplicationContext context, String yaml) {
+        try {
+            new YamlPropertySourceLoader().load("yaml", new ByteArrayResource(yaml.getBytes(StandardCharsets.UTF_8)))
+                    .forEach(context.getEnvironment().getPropertySources()::addFirst);
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
     }
 
     private Authentication oidcAuth(String sub, String email) {

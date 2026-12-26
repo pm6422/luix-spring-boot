@@ -43,7 +43,7 @@ public class LuixAccountController {
             return null;
         }
         LuixAppUser user = userOpt.get();
-        List<String> roleIds = List.copyOf(user.getAuthorities());
+        List<String> roleIds = accountService.getApplicationRoles(user);
         boolean isAdmin = user.hasAuthority(properties.getAdminRole());
         String displayName = (user.getDisplayName() != null && !user.getDisplayName().isBlank())
                 ? user.getDisplayName()

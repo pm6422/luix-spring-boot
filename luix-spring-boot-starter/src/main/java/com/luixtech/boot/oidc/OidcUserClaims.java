@@ -5,6 +5,10 @@ import org.springframework.security.oauth2.core.OAuth2Error;
 import org.springframework.security.oauth2.core.oidc.user.OidcUser;
 import org.springframework.security.oauth2.core.user.OAuth2User;
 
+import java.util.Collection;
+import java.util.LinkedHashSet;
+import java.util.Set;
+
 /**
  * Normalized user identity claims extracted from an OIDC / OAuth2 principal (such as Logto / Luixtech Passport).
  *
@@ -14,8 +18,19 @@ import org.springframework.security.oauth2.core.user.OAuth2User;
  *                    so an unverified address must never get here
  * @param displayName resolved display name (falls back from {@code name} -> {@code preferred_username}/{@code username} -> email local-part -> {@code subject})
  * @param picture     avatar URL, or {@code null} if absent
+ * @param roles       names in the {@code roles} claim, which Passport and Logto send when the {@code roles}
+ *                    scope is requested; never null
  */
-public record OidcUserClaims(String subject, String email, String displayName, String picture) {
+public record OidcUserClaims(String subject, String email, String displayName, String picture,
+                             Set<String> roles) {
+
+    public OidcUserClaims {
+        roles = roles == null ? Set.of() : Set.copyOf(roles);
+    }
+
+    public OidcUserClaims(String subject, String email, String displayName, String picture) {
+        this(subject, email, displayName, picture, Set.of());
+    }
 
     /**
      * Extracts normalized claims from an {@link OidcUser}.
@@ -33,7 +48,7 @@ public record OidcUserClaims(String subject, String email, String displayName, S
                 emailLocalPart(email),
                 sub);
         String picture = trimToNull(oidcUser.getPicture());
-        return new OidcUserClaims(sub, email, displayName, picture);
+        return new OidcUserClaims(sub, email, displayName, picture, roles(oidcUser));
     }
 
     /**
@@ -55,7 +70,7 @@ public record OidcUserClaims(String subject, String email, String displayName, S
                 emailLocalPart(email),
                 sub);
         String picture = trimToNull(oauth2User.getAttribute("picture"));
-        return new OidcUserClaims(sub, email, displayName, picture);
+        return new OidcUserClaims(sub, email, displayName, picture, roles(oauth2User));
     }
 
     /**
@@ -77,6 +92,20 @@ public record OidcUserClaims(String subject, String email, String displayName, S
             return null;
         }
         return trimToNull(user.getAttribute("email"));
+    }
+
+    private static Set<String> roles(OAuth2User user) {
+        Object claim = user.getAttribute("roles");
+        Collection<?> values = claim instanceof Collection<?> collection ? collection
+                : claim instanceof String single ? Set.of(single) : Set.of();
+        Set<String> roles = new LinkedHashSet<>();
+        for (Object value : values) {
+            String role = value instanceof String name ? trimToNull(name) : null;
+            if (role != null) {
+                roles.add(role);
+            }
+        }
+        return roles;
     }
 
     private static String emailLocalPart(String email) {

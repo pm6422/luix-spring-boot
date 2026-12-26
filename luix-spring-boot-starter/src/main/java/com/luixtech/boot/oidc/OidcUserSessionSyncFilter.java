@@ -125,11 +125,12 @@ public class OidcUserSessionSyncFilter<U extends OidcAccount> extends OncePerReq
             String sub = oidcUser.getSubject();
             if (sub != null && !sub.isBlank()) {
                 U account = accountStore.findBySubject(sub)
-                        .orElseGet(() -> oidcUserService.syncUserOnLogin(oidcUser));
+                        .orElseGet(() -> accountStore.restoresAccountFromSession()
+                                ? oidcUserService.syncUserOnLogin(oidcUser)
+                                : null);
 
-                if (!account.isEnabled()) {
-                    log.info("Revoking session for disabled user sub={} email={}",
-                            account.getOidcSub(), account.getEmail());
+                if (account == null || !account.isEnabled() || !accountStore.admitsSession(account)) {
+                    log.info("Revoking session for deleted, disabled or no longer admitted user sub={}", sub);
                     SecurityContextHolder.clearContext();
                     HttpSession session = request.getSession(false);
                     if (session != null) {
@@ -195,6 +196,8 @@ public class OidcUserSessionSyncFilter<U extends OidcAccount> extends OncePerReq
 
     /**
      * Callback invoked after clearing the security context and invalidating the session of a disabled account.
+     * The account is {@code null} when it was deleted and {@link OidcAccountStore#restoresAccountFromSession()}
+     * is {@code false}.
      */
     @FunctionalInterface
     public interface DisabledAccountHandler<U extends OidcAccount> {

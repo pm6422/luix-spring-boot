@@ -41,6 +41,28 @@ public interface OidcAccountStore<U extends OidcAccount> {
     void updateExistingAccount(U account, OidcUserClaims claims, Instant loginAt);
 
     /**
+     * Whether the identity may sign in. Nothing is stored for a rejected one.
+     */
+    default boolean admitsSignIn(OidcUserClaims claims) {
+        return true;
+    }
+
+    /**
+     * Whether an enabled, stored account may keep using its session. Checked on every request.
+     */
+    default boolean admitsSession(U account) {
+        return true;
+    }
+
+    /**
+     * Whether an account that was deleted may be created again from a session that is still open.
+     * Return {@code false} when the claims decide about access, as those of a session can be outdated.
+     */
+    default boolean restoresAccountFromSession() {
+        return true;
+    }
+
+    /**
      * Persists a newly created or updated account and returns the saved instance.
      */
     U save(U account);

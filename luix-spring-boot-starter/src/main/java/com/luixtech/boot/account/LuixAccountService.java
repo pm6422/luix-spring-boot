@@ -62,18 +62,53 @@ public class LuixAccountService implements OidcAccountStore<LuixAppUser> {
     }
 
     @Override
+    public boolean admitsSignIn(OidcUserClaims claims) {
+        return !properties.isRolesManaged() || !grantedAuthorities(claims).isEmpty();
+    }
+
+    /**
+     * Requires a stored provider role, which ends sessions opened before the provider managed the roles.
+     */
+    @Override
+    public boolean admitsSession(LuixAppUser account) {
+        return !properties.isRolesManaged()
+                || account.getAuthorities().stream().anyMatch(properties.getProviderRoles()::containsKey);
+    }
+
+    @Override
+    public boolean restoresAccountFromSession() {
+        return !properties.isRolesManaged();
+    }
+
+    /**
+     * Returns the authorities granted by the provider roles in {@code claims}, together with these roles.
+     */
+    private Set<String> grantedAuthorities(OidcUserClaims claims) {
+        Set<String> granted = new LinkedHashSet<>();
+        properties.getProviderRoles().forEach((providerRole, authority) -> {
+            if (claims.roles().contains(providerRole)) {
+                granted.add(authority);
+                granted.add(providerRole);
+            }
+        });
+        return granted;
+    }
+
+    @Override
     public LuixAppUser createNewAccount(OidcUserClaims claims, boolean firstUser, Instant loginAt) {
         LuixAppUser user = new LuixAppUser();
         user.setOidcSub(claims.subject());
         user.setEmail(claims.email());
         user.setDisplayName(claims.displayName());
         user.setPictureUrl(claims.picture());
-        user.setEnabled(firstUser || properties.isAutoEnableNewUsers());
+        user.setEnabled(firstUser || properties.isAutoEnableNewUsers() || properties.isRolesManaged());
         user.setTimeFormatId(DEFAULT_TIME_FORMAT);
         user.setLastLoginAt(loginAt);
 
         Set<String> initialRoles = new LinkedHashSet<>();
-        if (firstUser) {
+        if (properties.isRolesManaged()) {
+            initialRoles.addAll(grantedAuthorities(claims));
+        } else if (firstUser) {
             initialRoles.add(properties.getAdminRole());
         } else {
             initialRoles.add(properties.getDefaultRole());
@@ -95,6 +130,9 @@ public class LuixAccountService implements OidcAccountStore<LuixAppUser> {
         }
         if (claims.picture() != null && !claims.picture().isBlank()) {
             account.setPictureUrl(claims.picture());
+        }
+        if (properties.isRolesManaged()) {
+            account.setRoles(grantedAuthorities(claims));
         }
         account.setLastLoginAt(loginAt);
     }
@@ -189,6 +227,22 @@ public class LuixAccountService implements OidcAccountStore<LuixAppUser> {
         return properties.isSingleRole();
     }
 
+    /**
+     * Whether the identity provider assigns the roles, so that {@link #updateUser} cannot change them.
+     */
+    public boolean isRolesManaged() {
+        return properties.isRolesManaged();
+    }
+
+    /**
+     * Returns the user's roles in this application, without the provider roles stored next to them.
+     */
+    public List<String> getApplicationRoles(LuixAppUser user) {
+        return user.getAuthorities().stream()
+                .filter(role -> !properties.getProviderRoles().containsKey(role))
+                .toList();
+    }
+
     public Optional<LuixAppUser> findByIdOrEmail(String identifier) {
         if (identifier == null || identifier.isBlank()) {
             return Optional.empty();
@@ -209,7 +263,12 @@ public class LuixAccountService implements OidcAccountStore<LuixAppUser> {
         String adminRole = properties.getAdminRole();
 
         Set<String> validatedRoles = null;
-        if (targetRoles != null) {
+        if (targetRoles != null && properties.isRolesManaged()) {
+            // Clients may send the whole user back, so unchanged roles are fine.
+            if (!Set.copyOf(targetRoles).equals(Set.copyOf(getApplicationRoles(target)))) {
+                throw new IllegalArgumentException("Roles are managed by the identity provider");
+            }
+        } else if (targetRoles != null) {
             validatedRoles = validateAndNormalizeRoles(targetRoles);
             AdminUserGuard.assertCanUpdateAuthorities(
                     target,

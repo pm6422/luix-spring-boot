@@ -26,6 +26,7 @@ import java.util.function.Supplier;
  *
  * <p>Synchronizes OIDC claims into the application's {@link OidcAccountStore}, automatically flags the
  * very first user on an empty table, blocks disabled accounts with error code {@value #ACCOUNT_DISABLED_ERROR},
+ * rejects identities the store does not admit with {@value #ACCESS_DENIED_ERROR},
  * and maps database authorities onto the returned {@link DefaultOidcUser}.
  *
  * @param <U> application user type implementing {@link OidcAccount}
@@ -33,6 +34,7 @@ import java.util.function.Supplier;
 public class PassportOidcUserService<U extends OidcAccount> extends OidcUserService {
 
     public static final String ACCOUNT_DISABLED_ERROR = "account_disabled";
+    public static final String ACCESS_DENIED_ERROR = "access_denied";
 
     private static final Logger log = LoggerFactory.getLogger(PassportOidcUserService.class);
 
@@ -74,9 +76,17 @@ public class PassportOidcUserService<U extends OidcAccount> extends OidcUserServ
 
     /**
      * Synchronizes an {@link OidcUser} into the backing {@link OidcAccountStore}.
+     *
+     * @throws OAuth2AuthenticationException if the store does not admit the user
      */
     public U syncUserOnLogin(OidcUser oidcUser) {
         OidcUserClaims claims = OidcUserClaims.from(oidcUser);
+        if (!accountStore.admitsSignIn(claims)) {
+            log.warn("Blocked sign-in of a user without access sub={} email={}", claims.subject(), claims.email());
+            throw new OAuth2AuthenticationException(
+                    new OAuth2Error(ACCESS_DENIED_ERROR),
+                    "User has no access to this application");
+        }
         Instant now = Instant.now();
 
         return transactionExecutor.apply(() -> {

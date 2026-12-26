@@ -47,7 +47,7 @@ public class LuixUserManagementController {
                 .filter(u -> term == null || matchesSearch(u, term))
                 .filter(u -> filterRoles.isEmpty() || u.getAuthorities().stream().anyMatch(filterRoles::contains))
                 .filter(u -> enabled == null || u.isEnabled() == enabled)
-                .map(UserSummary::from)
+                .map(this::toSummary)
                 .toList();
     }
 
@@ -56,13 +56,13 @@ public class LuixUserManagementController {
         List<RoleOption> roles = accountService.getAvailableRoles().stream()
                 .map(RoleOption::fromAuthority)
                 .toList();
-        return new AvailableRolesResponse(roles, accountService.isSingleRole());
+        return new AvailableRolesResponse(roles, accountService.isSingleRole(), accountService.isRolesManaged());
     }
 
     @GetMapping("/{identifier}")
     public ResponseEntity<UserSummary> getByIdOrEmail(@PathVariable String identifier) {
         return accountService.findByIdOrEmail(identifier)
-                .map(UserSummary::from)
+                .map(this::toSummary)
                 .map(ResponseEntity::ok)
                 .orElse(ResponseEntity.notFound().build());
     }
@@ -109,13 +109,17 @@ public class LuixUserManagementController {
                 identifier,
                 targetRoles,
                 request.enabled());
-        return UserSummary.from(updated);
+        return toSummary(updated);
     }
 
     @DeleteMapping("/{identifier}")
     public ResponseEntity<Void> delete(@PathVariable String identifier, Authentication authentication) {
         accountService.deleteUser(authentication, identifier);
         return ResponseEntity.noContent().build();
+    }
+
+    private UserSummary toSummary(LuixAppUser user) {
+        return UserSummary.from(user, accountService.getApplicationRoles(user));
     }
 
     private static boolean matchesSearch(LuixAppUser user, String lowerTerm) {
@@ -187,7 +191,9 @@ public class LuixUserManagementController {
 
     public record AvailableRolesResponse(
             List<RoleOption> roles,
-            boolean singleRole
+            boolean singleRole,
+            /* The identity provider assigns the roles, so they cannot be edited. */
+            boolean rolesManaged
     ) {
     }
 
@@ -243,7 +249,7 @@ public class LuixUserManagementController {
             Instant createdAt,
             Instant updatedAt
     ) {
-        public static UserSummary from(LuixAppUser user) {
+        public static UserSummary from(LuixAppUser user, List<String> roleIds) {
             String displayName = (user.getDisplayName() != null && !user.getDisplayName().isBlank())
                     ? user.getDisplayName()
                     : user.getEmail();
@@ -253,7 +259,7 @@ public class LuixUserManagementController {
                     user.getEmail(),
                     displayName,
                     user.getPictureUrl(),
-                    List.copyOf(user.getAuthorities()),
+                    List.copyOf(roleIds),
                     user.isEnabled(),
                     user.getLastLoginAt(),
                     user.getCreatedAt(),

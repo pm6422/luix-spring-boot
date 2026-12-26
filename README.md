@@ -37,7 +37,7 @@ Lightweight, zero-bloat Java 25 and Spring Boot 4 toolkit shared across Luixtech
 <dependency>
     <groupId>com.luixtech</groupId>
     <artifactId>luix-spring-boot-starter</artifactId>
-    <version>1.1.0</version>
+    <version>1.6.0</version>
 </dependency>
 ```
 
@@ -47,7 +47,7 @@ Or depend only on pure Java utilities without Spring:
 <dependency>
     <groupId>com.luixtech</groupId>
     <artifactId>luix-core</artifactId>
-    <version>1.1.0</version>
+    <version>1.6.0</version>
 </dependency>
 ```
 
@@ -66,6 +66,13 @@ luix:
     enabled: true
     id-token-jws-algorithm: ES384
     allow-at-jwt-type: true
+  account:
+    enabled: false
+    # Optional: let the identity provider decide who may sign in and with which role.
+    # Needs the `roles` scope. Without it, roles are managed in the application.
+    provider-roles:
+      "[my-app:admin]": ROLE_ADMIN
+      "[my-app:user]": ROLE_USER
 ```
 
 ## Local Build & Publish to Maven Central

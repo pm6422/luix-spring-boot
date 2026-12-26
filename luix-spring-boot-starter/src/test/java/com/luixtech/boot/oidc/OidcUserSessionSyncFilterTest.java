@@ -91,6 +91,44 @@ class OidcUserSessionSyncFilterTest {
     }
 
     @Test
+    void revokesSessionOfDeletedOrNoLongerAdmittedAccount() throws Exception {
+        for (boolean deleted : new boolean[]{true, false}) {
+            InMemoryAccountStore store = new InMemoryAccountStore() {
+                @Override
+                public boolean admitsSession(TestAccount account) {
+                    return false;
+                }
+
+                @Override
+                public boolean restoresAccountFromSession() {
+                    return false;
+                }
+            };
+            if (!deleted) {
+                store.save(new TestAccount("u-1", "sub-1", "a@luixtech.com", "A", true, List.of("ROLE_ADMIN")));
+            }
+            OidcUserSessionSyncFilter<TestAccount> filter = new OidcUserSessionSyncFilter<>(
+                    store, new PassportOidcUserService<>(store),
+                    OidcUserSessionSyncFilter.hybridDisabledHandler("/api/", "/?error=account_disabled"));
+            SecurityContextHolder.getContext().setAuthentication(new OAuth2AuthenticationToken(
+                    PassportOidcUserServiceTest.oidcUser("sub-1", "a@luixtech.com", "A"),
+                    List.of(new SimpleGrantedAuthority("ROLE_ADMIN")), "passport"));
+            MockHttpServletRequest request = new MockHttpServletRequest("GET", "/api/positions");
+            MockHttpSession session = new MockHttpSession();
+            request.setSession(session);
+            MockHttpServletResponse response = new MockHttpServletResponse();
+            MockFilterChain chain = new MockFilterChain();
+
+            filter.doFilter(request, response, chain);
+
+            assertThat(session.isInvalid()).isTrue();
+            assertThat(response.getStatus()).isEqualTo(401);
+            assertThat(chain.getRequest()).isNull();
+            assertThat(store.countUsers()).isEqualTo(deleted ? 0L : 1L);
+        }
+    }
+
+    @Test
     void redirectsHtmxAndBrowserRequestsForDisabledAccount() throws Exception {
         InMemoryAccountStore store = new InMemoryAccountStore();
         store.save(new TestAccount("u-1", "sub-1", "disabled@luixtech.com", "Disabled", false, List.of("ROLE_VIEWER")));
