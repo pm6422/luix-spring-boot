@@ -21,6 +21,9 @@ import java.util.Optional;
 @RestController
 public class LuixAccountController {
 
+    /** Tells a client that nobody is signed in, which an empty response would not make clear. */
+    private static final Map<String, Object> GUEST = Map.of("isAuthenticated", false);
+
     private final LuixAccountService accountService;
     private final LuixAccountProperties properties;
     private final List<LuixAccountResponseCustomizer> responseCustomizers;
@@ -36,11 +39,11 @@ public class LuixAccountController {
     @GetMapping("/open-api/accounts/user")
     public Map<String, Object> getCurrentUser(HttpServletRequest request, Authentication authentication) {
         if (authentication == null || !authentication.isAuthenticated()) {
-            return null;
+            return GUEST;
         }
         Optional<LuixAppUser> userOpt = accountService.resolveCurrentUser(request, authentication);
         if (userOpt.isEmpty()) {
-            return null;
+            return GUEST;
         }
         LuixAppUser user = userOpt.get();
         List<String> roleIds = accountService.getApplicationRoles(user);

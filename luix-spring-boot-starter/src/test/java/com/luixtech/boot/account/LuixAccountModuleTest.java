@@ -258,6 +258,16 @@ class LuixAccountModuleTest {
     }
 
     @Test
+    void accountControllerTellsThatNobodyIsSignedIn() {
+        LuixAccountController controller = new LuixAccountController(service, properties, List.of());
+
+        assertThat(controller.getCurrentUser(new MockHttpServletRequest(), null))
+                .isEqualTo(Map.of("isAuthenticated", false));
+        assertThat(controller.getCurrentUser(new MockHttpServletRequest(), oidcAuth("unknown", "unknown@example.com")))
+                .isEqualTo(Map.of("isAuthenticated", false));
+    }
+
+    @Test
     void userManagementSupportsAvailableRolesAndBatchOperations() {
         LuixAppUser admin = service.save(service.createNewAccount(
                 new OidcUserClaims("sub-admin", "admin@example.com", "Admin", null),
