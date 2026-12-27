@@ -7,8 +7,10 @@ import jakarta.servlet.http.HttpServletResponse;
 import jakarta.servlet.http.HttpSession;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.security.authentication.AnonymousAuthenticationToken;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.GrantedAuthority;
+import org.springframework.security.core.authority.AuthorityUtils;
 import org.springframework.security.core.context.SecurityContext;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.oauth2.client.authentication.OAuth2AuthenticationToken;
@@ -44,13 +46,25 @@ public class OidcUserSessionSyncFilter<U extends OidcAccount> extends OncePerReq
     private final OidcAccountStore<U> accountStore;
     private final PassportOidcUserService<U> oidcUserService;
     private final DisabledAccountHandler<U> disabledAccountHandler;
+    private final RevokedOidcSessions revokedSessions;
 
     public OidcUserSessionSyncFilter(OidcAccountStore<U> accountStore,
                                      PassportOidcUserService<U> oidcUserService,
                                      DisabledAccountHandler<U> disabledAccountHandler) {
+        this(accountStore, oidcUserService, disabledAccountHandler, null);
+    }
+
+    /**
+     * @param revokedSessions provider sessions that ended elsewhere, or {@code null} without back-channel logout
+     */
+    public OidcUserSessionSyncFilter(OidcAccountStore<U> accountStore,
+                                     PassportOidcUserService<U> oidcUserService,
+                                     DisabledAccountHandler<U> disabledAccountHandler,
+                                     RevokedOidcSessions revokedSessions) {
         this.accountStore = Objects.requireNonNull(accountStore, "accountStore must not be null");
         this.oidcUserService = Objects.requireNonNull(oidcUserService, "oidcUserService must not be null");
         this.disabledAccountHandler = Objects.requireNonNull(disabledAccountHandler, "disabledAccountHandler must not be null");
+        this.revokedSessions = revokedSessions;
     }
 
     /**
@@ -122,6 +136,18 @@ public class OidcUserSessionSyncFilter<U extends OidcAccount> extends OncePerReq
                 && oauth2Token.isAuthenticated()
                 && oauth2Token.getPrincipal() instanceof OidcUser oidcUser) {
 
+            if (isRevoked(oidcUser)) {
+                log.info("Ending session after a back-channel logout, sub={}", oidcUser.getSubject());
+                endSession(request);
+                // Continue as a guest, so that public pages still open and the others lead to the sign-in.
+                SecurityContext guest = SecurityContextHolder.createEmptyContext();
+                guest.setAuthentication(new AnonymousAuthenticationToken(
+                        "backchannel-logout", "anonymousUser", AuthorityUtils.createAuthorityList("ROLE_ANONYMOUS")));
+                SecurityContextHolder.setContext(guest);
+                filterChain.doFilter(request, response);
+                return;
+            }
+
             String sub = oidcUser.getSubject();
             if (sub != null && !sub.isBlank()) {
                 U account = accountStore.findBySubject(sub)
@@ -131,11 +157,7 @@ public class OidcUserSessionSyncFilter<U extends OidcAccount> extends OncePerReq
 
                 if (account == null || !account.isEnabled() || !accountStore.admitsSession(account)) {
                     log.info("Revoking session for deleted, disabled or no longer admitted user sub={}", sub);
-                    SecurityContextHolder.clearContext();
-                    HttpSession session = request.getSession(false);
-                    if (session != null) {
-                        session.invalidate();
-                    }
+                    endSession(request);
                     disabledAccountHandler.onDisabled(request, response, account);
                     return;
                 }
@@ -146,6 +168,22 @@ public class OidcUserSessionSyncFilter<U extends OidcAccount> extends OncePerReq
         }
 
         filterChain.doFilter(request, response);
+    }
+
+    private boolean isRevoked(OidcUser oidcUser) {
+        if (revokedSessions == null) {
+            return false;
+        }
+        String sid = oidcUser.getClaimAsString("sid");
+        return sid != null && !sid.isBlank() && revokedSessions.isRevoked(sid);
+    }
+
+    private static void endSession(HttpServletRequest request) {
+        SecurityContextHolder.clearContext();
+        HttpSession session = request.getSession(false);
+        if (session != null) {
+            session.invalidate();
+        }
     }
 
     private void syncAuthoritiesIfChanged(HttpServletRequest request,

@@ -2,7 +2,9 @@ package com.luixtech.boot.oidc;
 
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.oauth2.client.registration.ClientRegistrationRepository;
+import org.springframework.security.oauth2.jose.jws.SignatureAlgorithm;
 import org.springframework.security.web.access.intercept.AuthorizationFilter;
+import org.springframework.security.web.csrf.CsrfFilter;
 import org.springframework.security.web.servlet.util.matcher.PathPatternRequestMatcher;
 import org.springframework.security.web.util.matcher.OrRequestMatcher;
 import org.springframework.security.web.util.matcher.RequestMatcher;
@@ -20,6 +22,8 @@ import java.util.Set;
  */
 public final class PassportSecurityConfigurer<U extends OidcAccount> {
 
+    private static final String REGISTRATION_ID = "passport";
+
     private final ClientRegistrationRepository clientRegistrationRepository;
     private final OidcAccountStore<U> accountStore;
     private final PassportOidcUserService<U> oidcUserService;
@@ -32,6 +36,7 @@ public final class PassportSecurityConfigurer<U extends OidcAccount> {
     private final Set<String> logoutPaths;
     private final String[] deleteCookies;
     private final boolean disableCsrf;
+    private final RevokedOidcSessions revokedSessions;
 
     private PassportSecurityConfigurer(Builder<U> builder) {
         this.clientRegistrationRepository = builder.clientRegistrationRepository;
@@ -54,6 +59,7 @@ public final class PassportSecurityConfigurer<U extends OidcAccount> {
         this.logoutPaths = Set.copyOf(builder.logoutPaths);
         this.deleteCookies = builder.deleteCookies.toArray(String[]::new);
         this.disableCsrf = builder.disableCsrf;
+        this.revokedSessions = builder.revokedSessions;
     }
 
     public static <U extends OidcAccount> Builder<U> builder(
@@ -75,7 +81,17 @@ public final class PassportSecurityConfigurer<U extends OidcAccount> {
         OidcUserSessionSyncFilter<U> sessionSyncFilter = new OidcUserSessionSyncFilter<>(
                 accountStore,
                 oidcUserService,
-                OidcUserSessionSyncFilter.hybridDisabledHandler(primaryApiPrefix, disabledRedirectUrl));
+                OidcUserSessionSyncFilter.hybridDisabledHandler(primaryApiPrefix, disabledRedirectUrl),
+                revokedSessions);
+
+        if (revokedSessions != null) {
+            http.addFilterBefore(new BackchannelLogoutFilter(
+                    BackchannelLogoutFilter.DEFAULT_PATH,
+                    clientRegistrationRepository,
+                    REGISTRATION_ID,
+                    SignatureAlgorithm.ES384,
+                    revokedSessions), CsrfFilter.class);
+        }
 
         if (disableCsrf) {
             http.csrf(csrf -> csrf.disable());
@@ -150,6 +166,7 @@ public final class PassportSecurityConfigurer<U extends OidcAccount> {
         private String disabledRedirectUrl;
         private String failureErrorCode = "auth_failed";
         private boolean disableCsrf = false;
+        private RevokedOidcSessions revokedSessions;
 
         private Builder(ClientRegistrationRepository clientRegistrationRepository,
                         OidcAccountStore<U> accountStore,
@@ -218,6 +235,15 @@ public final class PassportSecurityConfigurer<U extends OidcAccount> {
 
         public Builder<U> disableCsrf(boolean disableCsrf) {
             this.disableCsrf = disableCsrf;
+            return this;
+        }
+
+        /**
+         * Signs users out here when they sign out of another application: accepts logout tokens at
+         * {@link BackchannelLogoutFilter#DEFAULT_PATH}. Enter that address as the back-channel logout URI in Passport.
+         */
+        public Builder<U> backchannelLogout(RevokedOidcSessions revokedSessions) {
+            this.revokedSessions = revokedSessions;
             return this;
         }
 

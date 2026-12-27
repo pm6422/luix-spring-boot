@@ -8,15 +8,21 @@ import org.springframework.mock.web.MockFilterChain;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.mock.web.MockHttpSession;
+import org.springframework.security.authentication.AnonymousAuthenticationToken;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.context.SecurityContext;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.oauth2.client.authentication.OAuth2AuthenticationToken;
+import org.springframework.security.oauth2.core.oidc.OidcIdToken;
+import org.springframework.security.oauth2.core.oidc.user.DefaultOidcUser;
 import org.springframework.security.oauth2.core.oidc.user.OidcUser;
 import org.springframework.security.web.context.HttpSessionSecurityContextRepository;
 
+import java.time.Instant;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -60,6 +66,35 @@ class OidcUserSessionSyncFilterTest {
         assertThat(sessionContext.getAuthentication().getAuthorities())
                 .extracting(a -> a.getAuthority())
                 .containsExactlyInAnyOrder("ROLE_ADMIN", "ROLE_USER");
+    }
+
+    @Test
+    void continuesAsGuestAfterBackchannelLogout() throws Exception {
+        InMemoryAccountStore store = new InMemoryAccountStore();
+        store.save(new TestAccount("u-1", "sub-1", "a@luixtech.com", "A", true, List.of("ROLE_USER")));
+        OidcUserSessionSyncFilter<TestAccount> filter = new OidcUserSessionSyncFilter<>(
+                store, new PassportOidcUserService<>(store), OidcUserSessionSyncFilter.jsonDisabledHandler(),
+                BackchannelLogoutFilterTest.inMemory(Set.of("ended")));
+
+        for (String sid : List.of("ended", "active")) {
+            Instant now = Instant.now();
+            OidcUser principal = new DefaultOidcUser(List.of(), new OidcIdToken("t", now, now.plusSeconds(60),
+                    Map.of("sub", "sub-1", "sid", sid)), "sub");
+            SecurityContextHolder.getContext().setAuthentication(new OAuth2AuthenticationToken(
+                    principal, List.of(new SimpleGrantedAuthority("ROLE_USER")), "passport"));
+            MockHttpServletRequest request = new MockHttpServletRequest("GET", "/api/positions");
+            MockHttpSession session = new MockHttpSession();
+            request.setSession(session);
+            MockFilterChain chain = new MockFilterChain();
+
+            filter.doFilter(request, new MockHttpServletResponse(), chain);
+
+            boolean ended = sid.equals("ended");
+            assertThat(chain.getRequest()).isNotNull();
+            assertThat(session.isInvalid()).isEqualTo(ended);
+            assertThat(SecurityContextHolder.getContext().getAuthentication() instanceof AnonymousAuthenticationToken)
+                    .isEqualTo(ended);
+        }
     }
 
     @Test

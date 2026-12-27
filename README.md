@@ -23,7 +23,7 @@ Lightweight, zero-bloat Java 25 and Spring Boot 4 toolkit shared across Luixtech
 
 | Feature | Classes | Config Prefix |
 |---|---|---|
-| **Logto / Passport OIDC** | `PassportOidcSupport`, `OidcUserClaims`, `PassportOidcAutoConfiguration`, `OidcAccount`, `OidcAccountStore`, `PassportOidcUserService`, `OidcUserSessionSyncFilter`, `CurrentOidcAccountResolver` | `luix.oidc.*` |
+| **Logto / Passport OIDC** | `PassportOidcSupport`, `OidcUserClaims`, `PassportOidcAutoConfiguration`, `OidcAccount`, `OidcAccountStore`, `PassportOidcUserService`, `OidcUserSessionSyncFilter`, `CurrentOidcAccountResolver`, `BackchannelLogoutFilter`, `RevokedOidcSessions` | `luix.oidc.*` |
 | **Admin User Safety Guard** | `AdminUserGuard`, `AdminUserGuardException` | Static utilities |
 | **REST Error Handling** | `ApiError`, `LuixRestExceptionHandler` | Base `@RestControllerAdvice` |
 | **Transaction Hook** | `TransactionAfterCommit` | Static utility |
