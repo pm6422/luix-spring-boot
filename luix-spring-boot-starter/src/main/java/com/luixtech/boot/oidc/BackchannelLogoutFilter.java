@@ -37,8 +37,6 @@ import static org.springframework.http.HttpMethod.POST;
  */
 public class BackchannelLogoutFilter extends OncePerRequestFilter {
 
-    public static final String DEFAULT_PATH = "/open-api/auth/backchannel-logout";
-
     static final String LOGOUT_EVENT = "http://schemas.openid.net/event/backchannel-logout";
 
     private static final Logger log = LoggerFactory.getLogger(BackchannelLogoutFilter.class);

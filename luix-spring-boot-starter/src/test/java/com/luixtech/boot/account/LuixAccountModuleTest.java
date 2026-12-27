@@ -3,6 +3,7 @@ package com.luixtech.boot.account;
 import com.luixtech.boot.oidc.OidcUserClaims;
 import com.luixtech.boot.oidc.PassportOidcUserService;
 import com.luixtech.boot.user.AdminUserGuardException;
+import org.assertj.core.api.InstanceOfAssertFactories;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
@@ -24,6 +25,7 @@ import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.util.HashMap;
+import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -244,15 +246,26 @@ class LuixAccountModuleTest {
         LuixAccountResponseCustomizer customizer = (user, extra) -> extra.put("customFlag", "enabled-for-" + user.getOidcSub());
         LuixAccountController controller = new LuixAccountController(service, properties, List.of(customizer));
 
-        Map<String, Object> body = controller.getCurrentUser(new MockHttpServletRequest(), oidcAuth("sub-1", "u1@example.com"));
-        assertThat(body)
+        Authentication auth = oidcAuth("sub-1", "u1@example.com");
+        assertThat(controller.getCurrentUser(new MockHttpServletRequest(), auth).getBody())
+                .asInstanceOf(InstanceOfAssertFactories.map(String.class, Object.class))
                 .containsEntry("email", "u1@example.com")
                 .containsEntry("name", "Alice")
                 .containsEntry("picture", "https://img/alice.png")
                 .containsEntry("timeFormatId", "24H")
-                .containsEntry("isAuthenticated", true)
                 .containsEntry("isAdmin", true)
                 .containsEntry("customFlag", "enabled-for-sub-1");
+
+        // What is left out stays, and null clears the time zone.
+        assertThat(controller.updateCurrentUser(
+                Map.of("timeZoneId", "Europe/Budapest", "timeFormatId", "12H"), new MockHttpServletRequest(), auth).getBody())
+                .isEqualTo(new LuixAccountService.UserPreferences("Europe/Budapest", "12H"));
+        assertThat(controller.updateCurrentUser(
+                Map.of("timeFormatId", "24H"), new MockHttpServletRequest(), auth).getBody())
+                .isEqualTo(new LuixAccountService.UserPreferences("Europe/Budapest", "24H"));
+        assertThat(controller.updateCurrentUser(
+                Collections.singletonMap("timeZoneId", null), new MockHttpServletRequest(), auth).getBody())
+                .isEqualTo(new LuixAccountService.UserPreferences(null, "24H"));
 
         assertThat(controller.findSupportedTimezones().getBody()).isNotEmpty();
     }
@@ -261,10 +274,11 @@ class LuixAccountModuleTest {
     void accountControllerTellsThatNobodyIsSignedIn() {
         LuixAccountController controller = new LuixAccountController(service, properties, List.of());
 
-        assertThat(controller.getCurrentUser(new MockHttpServletRequest(), null))
-                .isEqualTo(Map.of("isAuthenticated", false));
-        assertThat(controller.getCurrentUser(new MockHttpServletRequest(), oidcAuth("unknown", "unknown@example.com")))
-                .isEqualTo(Map.of("isAuthenticated", false));
+        for (Authentication auth : new Authentication[]{null, oidcAuth("unknown", "unknown@example.com")}) {
+            assertThat(controller.getCurrentUser(new MockHttpServletRequest(), auth).getStatusCode().value()).isEqualTo(401);
+            assertThat(controller.updateCurrentUser(Map.of(), new MockHttpServletRequest(), auth).getStatusCode().value())
+                    .isEqualTo(401);
+        }
     }
 
     @Test

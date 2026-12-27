@@ -139,12 +139,8 @@ public class OidcUserSessionSyncFilter<U extends OidcAccount> extends OncePerReq
             if (isRevoked(oidcUser)) {
                 log.info("Ending session after a back-channel logout, sub={}", oidcUser.getSubject());
                 endSession(request);
-                // Continue as a guest, so that public pages still open and the others lead to the sign-in.
-                SecurityContext guest = SecurityContextHolder.createEmptyContext();
-                guest.setAuthentication(new AnonymousAuthenticationToken(
-                        "backchannel-logout", "anonymousUser", AuthorityUtils.createAuthorityList("ROLE_ANONYMOUS")));
-                SecurityContextHolder.setContext(guest);
-                filterChain.doFilter(request, response);
+                // Public pages still open and the others lead to the sign-in.
+                continueAsGuest(request, response, filterChain);
                 return;
             }
 
@@ -158,6 +154,11 @@ public class OidcUserSessionSyncFilter<U extends OidcAccount> extends OncePerReq
                 if (account == null || !account.isEnabled() || !accountStore.admitsSession(account)) {
                     log.info("Revoking session for deleted, disabled or no longer admitted user sub={}", sub);
                     endSession(request);
+                    // Signing in again, or as somebody else, must work right away.
+                    if (request.getRequestURI().startsWith(PassportPaths.PREFIX)) {
+                        continueAsGuest(request, response, filterChain);
+                        return;
+                    }
                     disabledAccountHandler.onDisabled(request, response, account);
                     return;
                 }
@@ -167,6 +168,15 @@ public class OidcUserSessionSyncFilter<U extends OidcAccount> extends OncePerReq
             }
         }
 
+        filterChain.doFilter(request, response);
+    }
+
+    private static void continueAsGuest(HttpServletRequest request, HttpServletResponse response, FilterChain filterChain)
+            throws ServletException, IOException {
+        SecurityContext guest = SecurityContextHolder.createEmptyContext();
+        guest.setAuthentication(new AnonymousAuthenticationToken(
+                "session-ended", "anonymousUser", AuthorityUtils.createAuthorityList("ROLE_ANONYMOUS")));
+        SecurityContextHolder.setContext(guest);
         filterChain.doFilter(request, response);
     }
 

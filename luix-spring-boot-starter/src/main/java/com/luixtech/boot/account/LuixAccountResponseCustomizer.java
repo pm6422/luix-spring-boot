@@ -4,7 +4,7 @@ import java.util.Map;
 
 /**
  * Optional SPI allowing host applications to append application-specific fields
- * (such as webhook tokens or custom flags) to the {@code GET /open-api/accounts/user} response.
+ * (such as webhook tokens or custom flags) to the {@code GET /api/users/me} response.
  */
 @FunctionalInterface
 public interface LuixAccountResponseCustomizer {

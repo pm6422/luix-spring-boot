@@ -77,7 +77,7 @@ class BackchannelLogoutFilterTest {
                 .authorizationUri(issuer + "/auth").tokenUri(issuer + "/token").jwkSetUri(issuer + "/jwks")
                 .issuerUri(issuer)
                 .build();
-        filter = new BackchannelLogoutFilter(BackchannelLogoutFilter.DEFAULT_PATH,
+        filter = new BackchannelLogoutFilter(PassportPaths.BACKCHANNEL_LOGOUT,
                 new InMemoryClientRegistrationRepository(registration), "passport", SignatureAlgorithm.ES384,
                 inMemory(revoked));
     }
@@ -124,13 +124,13 @@ class BackchannelLogoutFilterTest {
     @Test
     void leavesOtherRequestsAlone() throws Exception {
         MockFilterChain chain = new MockFilterChain();
-        filter.doFilter(new MockHttpServletRequest("GET", BackchannelLogoutFilter.DEFAULT_PATH),
+        filter.doFilter(new MockHttpServletRequest("GET", PassportPaths.BACKCHANNEL_LOGOUT),
                 new MockHttpServletResponse(), chain);
         assertThat(chain.getRequest()).isNotNull();
     }
 
     private int send(String token) throws Exception {
-        MockHttpServletRequest request = new MockHttpServletRequest("POST", BackchannelLogoutFilter.DEFAULT_PATH);
+        MockHttpServletRequest request = new MockHttpServletRequest("POST", PassportPaths.BACKCHANNEL_LOGOUT);
         if (token != null) {
             request.setParameter("logout_token", token);
         }

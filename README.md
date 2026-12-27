@@ -23,13 +23,30 @@ Lightweight, zero-bloat Java 25 and Spring Boot 4 toolkit shared across Luixtech
 
 | Feature | Classes | Config Prefix |
 |---|---|---|
-| **Logto / Passport OIDC** | `PassportOidcSupport`, `OidcUserClaims`, `PassportOidcAutoConfiguration`, `OidcAccount`, `OidcAccountStore`, `PassportOidcUserService`, `OidcUserSessionSyncFilter`, `CurrentOidcAccountResolver`, `BackchannelLogoutFilter`, `RevokedOidcSessions` | `luix.oidc.*` |
+| **Logto / Passport OIDC** | `PassportOidcSupport`, `OidcUserClaims`, `PassportOidcAutoConfiguration`, `OidcAccount`, `OidcAccountStore`, `PassportOidcUserService`, `OidcUserSessionSyncFilter`, `CurrentOidcAccountResolver`, `PassportSecurityConfigurer`, `PassportPaths`, `BackchannelLogoutFilter`, `RevokedOidcSessions` | `luix.oidc.*` |
 | **Admin User Safety Guard** | `AdminUserGuard`, `AdminUserGuardException` | Static utilities |
-| **REST Error Handling** | `ApiError`, `LuixRestExceptionHandler` | Base `@RestControllerAdvice` |
+| **REST Error Handling** | `ApiError`, `LuixRestExceptionHandler`, `LuixErrorAttributes` | Base `@RestControllerAdvice` |
 | **Transaction Hook** | `TransactionAfterCommit` | Static utility |
 | **Startup Summary Banner** | `StartupBannerLogger`, `StartupBannerAutoConfiguration` | `luix.banner.*` |
 | **Bounded `RestClient` Timeouts** | `RestClientTimeoutAutoConfiguration` | `luix.http.*` |
 | **jOOQ Helpers** | `JooqTypeSupport`, `JooqSortSupport` | Static utilities |
+
+### Addresses
+
+`PassportSecurityConfigurer` and the account module (`luix.account.enabled=true`) use the same addresses as `luix-go`:
+
+| Address | Purpose |
+|---|---|
+| `GET /api/auth/config` | How to sign in: `mode`, `oidcLoginUrl`, `oidcOrigin`, `rolesManaged`; must be permitted for guests |
+| `GET /api/auth/login` | Goes to Passport |
+| `GET /api/auth/callback` | Redirect URI in Passport |
+| `POST /api/auth/logout` | Signs out |
+| `POST /api/auth/backchannel-logout` | Back-channel logout URI in Passport |
+| `GET /api/users/me` | The signed-in user; 401 for a guest |
+| `PATCH /api/users/me` | Saves the display preferences that are in the body |
+| `GET /api/time-zones` | Time zones to choose from |
+
+Every other address below `/api/users` is for admins, so permit `/api/users/me` for signed-in users first.
 
 ## Usage
 

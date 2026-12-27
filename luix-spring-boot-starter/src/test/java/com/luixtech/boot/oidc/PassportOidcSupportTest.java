@@ -26,7 +26,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 class PassportOidcSupportTest {
 
     @Test
-    void forwardsPromptQueryParameterOnAuthorizationRequest() {
+    void signsInAtTheSharedAddressAndForwardsPrompt() {
         ClientRegistration registration = ClientRegistration.withRegistrationId("passport")
                 .clientId("cid")
                 .authorizationGrantType(AuthorizationGrantType.AUTHORIZATION_CODE)
@@ -34,16 +34,21 @@ class PassportOidcSupportTest {
                 .authorizationUri("https://passport.luixtech.com/oidc/auth")
                 .tokenUri("https://passport.luixtech.com/oidc/token")
                 .build();
-        OAuth2AuthorizationRequestResolver resolver = PassportOidcSupport.promptForwardingAuthorizationRequestResolver(
-                new InMemoryClientRegistrationRepository(registration));
+        OAuth2AuthorizationRequestResolver resolver = PassportOidcSupport.authorizationRequestResolver(
+                new InMemoryClientRegistrationRepository(registration), "passport", "https://app.example.com/api/auth/callback");
 
-        MockHttpServletRequest request = new MockHttpServletRequest("GET", "/oauth2/authorization/passport");
-        request.setServletPath("/oauth2/authorization/passport");
+        assertThat(resolver.resolve(new MockHttpServletRequest("POST", "/api/auth/login"))).isNull();
+        assertThat(resolver.resolve(new MockHttpServletRequest("GET", "/api/auth/config"))).isNull();
+        MockHttpServletRequest request = new MockHttpServletRequest("GET", "/api/auth/login");
         request.setParameter("prompt", "login");
 
         OAuth2AuthorizationRequest resolved = resolver.resolve(request);
         assertThat(resolved).isNotNull();
         assertThat(resolved.getAdditionalParameters()).containsEntry("prompt", "login");
+        assertThat(resolved.getRedirectUri()).isEqualTo("https://app.example.com/api/auth/callback");
+        assertThat(resolved.getAuthorizationRequestUri())
+                .contains("prompt=login")
+                .contains("redirect_uri=https://app.example.com/api/auth/callback");
     }
 
     @Test

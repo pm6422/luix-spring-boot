@@ -4,6 +4,7 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.http.HttpMethod;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.oauth2.client.oidc.authentication.OidcIdTokenDecoderFactory;
 import org.springframework.security.oauth2.client.oidc.userinfo.OidcUserRequest;
@@ -25,6 +26,8 @@ import org.springframework.security.web.AuthenticationEntryPoint;
 import org.springframework.security.web.access.AccessDeniedHandler;
 import org.springframework.security.web.authentication.AuthenticationFailureHandler;
 import org.springframework.security.web.authentication.logout.LogoutSuccessHandler;
+import org.springframework.security.web.servlet.util.matcher.PathPatternRequestMatcher;
+import org.springframework.security.web.util.matcher.RequestMatcher;
 
 import java.nio.charset.StandardCharsets;
 import java.util.HashMap;
@@ -35,8 +38,6 @@ import java.util.Objects;
  * Reusable Spring Security 7 helpers for Logto / Luixtech Passport OIDC clients and resource servers.
  */
 public final class PassportOidcSupport {
-
-    public static final String DEFAULT_AUTHORIZATION_REQUEST_BASE_URI = "/oauth2/authorization";
 
     private static final String LOGIN_REQUIRED = "login_required";
 
@@ -74,50 +75,38 @@ public final class PassportOidcSupport {
     }
 
     /**
-     * Creates an {@link OAuth2AuthorizationRequestResolver} that forwards the {@code prompt} query parameter
-     * (e.g. {@code ?prompt=login} or {@code ?prompt=consent}) to the OIDC authorization endpoint.
+     * Creates an {@link OAuth2AuthorizationRequestResolver} that signs in at {@link PassportPaths#LOGIN}, returns to
+     * {@code redirectUri} and forwards the {@code prompt} query parameter (e.g. {@code ?prompt=login}) to the provider.
      */
-    public static OAuth2AuthorizationRequestResolver promptForwardingAuthorizationRequestResolver(
-            ClientRegistrationRepository clientRegistrationRepository) {
-        return promptForwardingAuthorizationRequestResolver(
-                clientRegistrationRepository,
-                DEFAULT_AUTHORIZATION_REQUEST_BASE_URI);
-    }
-
-    /**
-     * Creates a {@code prompt}-forwarding {@link OAuth2AuthorizationRequestResolver} using a custom base URI.
-     */
-    public static OAuth2AuthorizationRequestResolver promptForwardingAuthorizationRequestResolver(
+    public static OAuth2AuthorizationRequestResolver authorizationRequestResolver(
             ClientRegistrationRepository clientRegistrationRepository,
-            String authorizationRequestBaseUri) {
+            String registrationId,
+            String redirectUri) {
         Objects.requireNonNull(clientRegistrationRepository, "clientRegistrationRepository must not be null");
-        DefaultOAuth2AuthorizationRequestResolver delegate = new DefaultOAuth2AuthorizationRequestResolver(
-                clientRegistrationRepository,
-                authorizationRequestBaseUri);
+        Objects.requireNonNull(registrationId, "registrationId must not be null");
+        Objects.requireNonNull(redirectUri, "redirectUri must not be null");
+        RequestMatcher login = PathPatternRequestMatcher.pathPattern(HttpMethod.GET, PassportPaths.LOGIN);
+        DefaultOAuth2AuthorizationRequestResolver delegate =
+                new DefaultOAuth2AuthorizationRequestResolver(clientRegistrationRepository);
+        delegate.setAuthorizationRequestCustomizer(request -> request.redirectUri(redirectUri));
         return new OAuth2AuthorizationRequestResolver() {
             @Override
             public OAuth2AuthorizationRequest resolve(HttpServletRequest request) {
-                return appendPrompt(delegate.resolve(request), request);
+                return login.matches(request) ? resolve(request, registrationId) : null;
             }
 
             @Override
             public OAuth2AuthorizationRequest resolve(HttpServletRequest request, String clientRegistrationId) {
-                return appendPrompt(delegate.resolve(request, clientRegistrationId), request);
-            }
-
-            private OAuth2AuthorizationRequest appendPrompt(OAuth2AuthorizationRequest req, HttpServletRequest request) {
-                if (req == null) {
-                    return null;
-                }
+                OAuth2AuthorizationRequest resolved = delegate.resolve(request, clientRegistrationId);
                 String prompt = request.getParameter("prompt");
-                if (prompt != null && !prompt.isBlank()) {
-                    Map<String, Object> additionalParameters = new HashMap<>(req.getAdditionalParameters());
-                    additionalParameters.put("prompt", prompt.trim());
-                    return OAuth2AuthorizationRequest.from(req)
-                            .additionalParameters(additionalParameters)
-                            .build();
+                if (resolved == null || prompt == null || prompt.isBlank()) {
+                    return resolved;
                 }
-                return req;
+                Map<String, Object> additionalParameters = new HashMap<>(resolved.getAdditionalParameters());
+                additionalParameters.put("prompt", prompt.trim());
+                return OAuth2AuthorizationRequest.from(resolved)
+                        .additionalParameters(additionalParameters)
+                        .build();
             }
         };
     }
@@ -219,7 +208,7 @@ public final class PassportOidcSupport {
 
     /**
      * Creates an {@link AuthenticationEntryPoint} returning HTTP 401 JSON for requests matching any
-     * {@code apiPrefixes} (e.g. {@code "/api"}, {@code "/open-api"}), HTMX {@code HX-Redirect} for HTMX
+     * {@code apiPrefixes} (e.g. {@code "/api"}), HTMX {@code HX-Redirect} for HTMX
      * requests, and a standard HTTP redirect to {@code redirectUrl} for browser requests.
      */
     public static AuthenticationEntryPoint jsonOrRedirectAuthenticationEntryPoint(

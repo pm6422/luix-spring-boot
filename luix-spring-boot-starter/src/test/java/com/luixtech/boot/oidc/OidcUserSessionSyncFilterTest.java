@@ -123,6 +123,14 @@ class OidcUserSessionSyncFilterTest {
         assertThat(apiResponse.getStatus()).isEqualTo(401);
         assertThat(apiResponse.getContentAsString()).contains("account_disabled");
         assertThat(chain.getRequest()).isNull();
+
+        // The addresses for signing in must work right away.
+        SecurityContextHolder.getContext().setAuthentication(
+                new OAuth2AuthenticationToken(principal, List.of(new SimpleGrantedAuthority("ROLE_USER")), "passport"));
+        MockFilterChain configChain = new MockFilterChain();
+        filter.doFilter(new MockHttpServletRequest("GET", PassportPaths.CONFIG), new MockHttpServletResponse(), configChain);
+        assertThat(configChain.getRequest()).isNotNull();
+        assertThat(SecurityContextHolder.getContext().getAuthentication()).isInstanceOf(AnonymousAuthenticationToken.class);
     }
 
     @Test

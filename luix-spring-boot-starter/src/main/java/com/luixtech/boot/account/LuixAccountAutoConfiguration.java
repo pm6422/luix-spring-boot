@@ -2,6 +2,7 @@ package com.luixtech.boot.account;
 
 import com.luixtech.boot.oidc.OidcAccountStore;
 import com.luixtech.boot.oidc.PassportOidcUserService;
+import com.luixtech.boot.oidc.PassportSecurityConfigurer;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnBean;
@@ -11,6 +12,7 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.security.oauth2.client.registration.ClientRegistrationRepository;
 
 import java.util.List;
 
@@ -22,7 +24,8 @@ import java.util.List;
  */
 @AutoConfiguration(afterName = {
         "org.springframework.boot.jdbc.autoconfigure.JdbcClientAutoConfiguration",
-        "org.springframework.boot.autoconfigure.jdbc.JdbcClientAutoConfiguration"
+        "org.springframework.boot.autoconfigure.jdbc.JdbcClientAutoConfiguration",
+        "org.springframework.boot.security.oauth2.client.autoconfigure.OAuth2ClientAutoConfiguration"
 })
 @EnableConfigurationProperties(LuixAccountProperties.class)
 @ConditionalOnClass({JdbcClient.class, PassportOidcUserService.class})
@@ -58,6 +61,15 @@ public class LuixAccountAutoConfiguration {
                                                 ObjectProvider<LuixAccountResponseCustomizer> customizersProvider) {
         List<LuixAccountResponseCustomizer> customizers = customizersProvider.orderedStream().toList();
         return new LuixAccountController(accountService, properties, customizers);
+    }
+
+    @Bean
+    @ConditionalOnBean({LuixAccountService.class, ClientRegistrationRepository.class})
+    @ConditionalOnMissingBean
+    LuixAuthConfigController luixAuthConfigController(ClientRegistrationRepository registrations,
+                                                      LuixAccountProperties properties) {
+        return new LuixAuthConfigController(
+                registrations.findByRegistrationId(PassportSecurityConfigurer.REGISTRATION_ID), properties);
     }
 
     @Bean
