@@ -79,6 +79,13 @@ class PassportOidcSupportTest {
                 new OAuth2AuthenticationException(new OAuth2Error("account_disabled"), "disabled"));
         assertThat(failResp.getRedirectedUrl()).isEqualTo("https://app.example.com/?error=account_disabled");
 
+        MockHttpServletResponse nobodySignedInResp = new MockHttpServletResponse();
+        failureHandler.onAuthenticationFailure(
+                new MockHttpServletRequest(),
+                nobodySignedInResp,
+                new OAuth2AuthenticationException(new OAuth2Error("login_required"), "nobody signed in"));
+        assertThat(nobodySignedInResp.getRedirectedUrl()).isEqualTo("https://app.example.com/");
+
         AuthenticationEntryPoint entryPoint = PassportOidcSupport.jsonOrRedirectAuthenticationEntryPoint("/login", "/api");
         MockHttpServletResponse apiResp = new MockHttpServletResponse();
         entryPoint.commence(new MockHttpServletRequest("GET", "/api/users"), apiResp, new BadCredentialsException("nope"));

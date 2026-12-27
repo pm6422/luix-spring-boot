@@ -38,6 +38,8 @@ public final class PassportOidcSupport {
 
     public static final String DEFAULT_AUTHORIZATION_REQUEST_BASE_URI = "/oauth2/authorization";
 
+    private static final String LOGIN_REQUIRED = "login_required";
+
     private static final Logger log = LoggerFactory.getLogger(PassportOidcSupport.class);
 
     private PassportOidcSupport() {
@@ -187,6 +189,8 @@ public final class PassportOidcSupport {
     /**
      * Creates an {@link AuthenticationFailureHandler} that extracts the OAuth2 error code
      * (falling back to {@code defaultErrorCode}) and redirects to {@code <redirectBaseUrl>/?error=<code>}.
+     * {@code login_required}, the answer to {@code prompt=none} when nobody is signed in at the provider, is not
+     * a failure and redirects to {@code <redirectBaseUrl>/}.
      *
      * @param redirectBaseUrl  optional base URL (e.g. {@code "https://app.example.com"} or {@code ""})
      * @param defaultErrorCode fallback error code when no OAuth2 error code is present
@@ -203,6 +207,10 @@ public final class PassportOidcSupport {
                     && oauth2Ex.getError().getErrorCode() != null
                     && !oauth2Ex.getError().getErrorCode().isBlank()) {
                 error = oauth2Ex.getError().getErrorCode();
+            }
+            if (LOGIN_REQUIRED.equals(error)) {
+                response.sendRedirect(base + "/");
+                return;
             }
             log.error("OIDC authentication failed: {}", exception.getMessage());
             response.sendRedirect(base + "/?error=" + error);
