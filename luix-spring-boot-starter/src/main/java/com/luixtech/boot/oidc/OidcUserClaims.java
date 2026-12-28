@@ -10,7 +10,7 @@ import java.util.LinkedHashSet;
 import java.util.Set;
 
 /**
- * Normalized user identity claims extracted from an OIDC / OAuth2 principal (such as Logto / Luixtech Passport).
+ * Normalized user identity claims extracted from an OIDC / OAuth2 principal (such as Luix Passport).
  *
  * @param subject     stable OIDC {@code sub} identifier (never null or blank)
  * @param email       verified user email address, or {@code null} if absent or not reported as verified
@@ -18,7 +18,7 @@ import java.util.Set;
  *                    so an unverified address must never get here
  * @param displayName resolved display name (falls back from {@code name} -> {@code preferred_username}/{@code username} -> email local-part -> {@code subject})
  * @param picture     avatar URL, or {@code null} if absent
- * @param roles       names in the {@code roles} claim, which Passport and Logto send when the {@code roles}
+ * @param roles       names in the {@code roles} claim, which Passport sends when the {@code roles}
  *                    scope is requested; never null
  */
 public record OidcUserClaims(String subject, String email, String displayName, String picture,

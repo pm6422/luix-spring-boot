@@ -13,7 +13,7 @@ import java.util.List;
 import java.util.Objects;
 
 /**
- * Reusable Spring Security 7 configurator wiring the standard Logto / Luixtech Passport OIDC login,
+ * Reusable Spring Security 7 configurator wiring the standard Luix Passport OIDC login,
  * RP-initiated logout, live session sync filter, JSON/redirect exception handling, and CSRF rules
  * onto an {@link HttpSecurity} chain while leaving route authorization rules to the host application.
  * Signing in and out uses the addresses in {@link PassportPaths}.

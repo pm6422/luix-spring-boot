@@ -24,7 +24,7 @@ class LuixStarterExtrasTest {
         assertThat(LuixSpaFallback.isSpaFallbackPath("account/appearance", LuixSpaProperties.DEFAULT_EXCLUDED_PREFIXES)).isTrue();
 
         assertThat(LuixSpaFallback.isSpaFallbackPath("api/jobs", LuixSpaProperties.DEFAULT_EXCLUDED_PREFIXES)).isFalse();
-        assertThat(LuixSpaFallback.isSpaFallbackPath("open-api/accounts/user", LuixSpaProperties.DEFAULT_EXCLUDED_PREFIXES)).isFalse();
+        assertThat(LuixSpaFallback.isSpaFallbackPath("open-api/webhooks/ibkr-email", LuixSpaProperties.DEFAULT_EXCLUDED_PREFIXES)).isFalse();
         assertThat(LuixSpaFallback.isSpaFallbackPath("oauth2/authorization/passport", LuixSpaProperties.DEFAULT_EXCLUDED_PREFIXES)).isFalse();
         assertThat(LuixSpaFallback.isSpaFallbackPath("logout", LuixSpaProperties.DEFAULT_EXCLUDED_PREFIXES)).isFalse();
         assertThat(LuixSpaFallback.isSpaFallbackPath("management/health", LuixSpaProperties.DEFAULT_EXCLUDED_PREFIXES)).isFalse();

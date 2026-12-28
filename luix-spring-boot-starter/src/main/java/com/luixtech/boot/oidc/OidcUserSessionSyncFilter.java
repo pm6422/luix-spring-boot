@@ -94,23 +94,16 @@ public class OidcUserSessionSyncFilter<U extends OidcAccount> extends OncePerReq
     }
 
     /**
-     * Handler redirecting browser/HTMX requests when a disabled user's session is revoked (suited for SSR/HTMX).
+     * Handler redirecting browser requests when a disabled user's session is revoked.
      */
     public static <U extends OidcAccount> DisabledAccountHandler<U> redirectDisabledHandler(String redirectUrl) {
         Objects.requireNonNull(redirectUrl, "redirectUrl must not be null");
-        return (request, response, account) -> {
-            if ("true".equalsIgnoreCase(request.getHeader("HX-Request"))) {
-                response.setHeader("HX-Redirect", redirectUrl);
-                response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
-            } else {
-                response.sendRedirect(redirectUrl);
-            }
-        };
+        return (request, response, account) -> response.sendRedirect(redirectUrl);
     }
 
     /**
      * Hybrid handler returning JSON 401 for paths starting with {@code apiPrefix} (e.g. {@code "/api/"})
-     * and redirecting browser/HTMX requests otherwise.
+     * and redirecting browser requests otherwise.
      */
     public static <U extends OidcAccount> DisabledAccountHandler<U> hybridDisabledHandler(
             String apiPrefix, String redirectUrl) {

@@ -12,7 +12,7 @@ public interface OidcAccount {
     /** Primary identifier of the user in the application database. */
     String getId();
 
-    /** Stable OIDC {@code sub} identifier (e.g. Passport / Logto subject). */
+    /** Stable OIDC {@code sub} identifier (e.g. Luix Passport subject). */
     String getOidcSub();
 
     /** User email address, or {@code null} if absent. */

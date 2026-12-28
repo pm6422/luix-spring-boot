@@ -16,7 +16,7 @@ import org.springframework.security.oauth2.jwt.JwtDecoderFactory;
 import org.springframework.security.oauth2.jwt.JwtTypeValidator;
 
 /**
- * Auto-configuration for Logto / Luixtech Passport OIDC ID token decoding and RFC 9068 {@code at+jwt} validation.
+ * Auto-configuration for Luix Passport OIDC ID token decoding and RFC 9068 {@code at+jwt} validation.
  *
  * <p>All beans are guarded by {@link ConditionalOnClass} and {@link ConditionalOnMissingBean},
  * so applications only activate what is on their classpath and can freely override any bean.

@@ -35,7 +35,7 @@ import java.util.Map;
 import java.util.Objects;
 
 /**
- * Reusable Spring Security 7 helpers for Logto / Luixtech Passport OIDC clients and resource servers.
+ * Reusable Spring Security 7 helpers for Luix Passport OIDC clients and resource servers.
  */
 public final class PassportOidcSupport {
 
@@ -48,7 +48,7 @@ public final class PassportOidcSupport {
 
     /**
      * Creates an {@link OidcIdTokenDecoderFactory} configured for {@link SignatureAlgorithm#ES384}
-     * (the default ID token signing algorithm used by Logto / Luixtech Passport).
+     * (the default ID token signing algorithm used by Luix Passport).
      */
     public static JwtDecoderFactory<ClientRegistration> idTokenDecoderFactory() {
         return idTokenDecoderFactory(SignatureAlgorithm.ES384);
@@ -65,7 +65,7 @@ public final class PassportOidcSupport {
     }
 
     /**
-     * Creates a {@link JwtTypeValidator} accepting both RFC 9068 {@code at+jwt} (Logto M2M access tokens)
+     * Creates a {@link JwtTypeValidator} accepting both RFC 9068 {@code at+jwt} (M2M access tokens)
      * and standard {@code JWT} tokens (as well as tokens without a {@code typ} header).
      */
     public static OAuth2TokenValidator<Jwt> jwtTypeValidator() {
@@ -208,8 +208,7 @@ public final class PassportOidcSupport {
 
     /**
      * Creates an {@link AuthenticationEntryPoint} returning HTTP 401 JSON for requests matching any
-     * {@code apiPrefixes} (e.g. {@code "/api"}), HTMX {@code HX-Redirect} for HTMX
-     * requests, and a standard HTTP redirect to {@code redirectUrl} for browser requests.
+     * {@code apiPrefixes} (e.g. {@code "/api"}), and a standard HTTP redirect to {@code redirectUrl} for browser requests.
      */
     public static AuthenticationEntryPoint jsonOrRedirectAuthenticationEntryPoint(
             String redirectUrl, String... apiPrefixes) {
@@ -223,9 +222,6 @@ public final class PassportOidcSupport {
                 response.setCharacterEncoding(StandardCharsets.UTF_8.name());
                 response.setContentType("application/json;charset=UTF-8");
                 response.getWriter().write("{\"error\":\"UNAUTHORIZED\",\"message\":\"Unauthorized\"}");
-            } else if ("true".equalsIgnoreCase(request.getHeader("HX-Request"))) {
-                response.setHeader("HX-Redirect", redirectUrl);
-                response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
             } else {
                 response.sendRedirect(redirectUrl);
             }

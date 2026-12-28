@@ -172,7 +172,7 @@ class OidcUserSessionSyncFilterTest {
     }
 
     @Test
-    void redirectsHtmxAndBrowserRequestsForDisabledAccount() throws Exception {
+    void redirectsBrowserRequestsForDisabledAccount() throws Exception {
         InMemoryAccountStore store = new InMemoryAccountStore();
         store.save(new TestAccount("u-1", "sub-1", "disabled@luixtech.com", "Disabled", false, List.of("ROLE_VIEWER")));
 
@@ -184,16 +184,6 @@ class OidcUserSessionSyncFilterTest {
         SecurityContextHolder.getContext().setAuthentication(
                 new OAuth2AuthenticationToken(principal, List.of(new SimpleGrantedAuthority("ROLE_VIEWER")), "passport"));
 
-        MockHttpServletRequest htmxReq = new MockHttpServletRequest("GET", "/jobs");
-        htmxReq.addHeader("HX-Request", "true");
-        MockHttpServletResponse htmxResp = new MockHttpServletResponse();
-        filter.doFilter(htmxReq, htmxResp, new MockFilterChain());
-
-        assertThat(htmxResp.getStatus()).isEqualTo(401);
-        assertThat(htmxResp.getHeader("HX-Redirect")).isEqualTo("/?error=account_disabled");
-
-        SecurityContextHolder.getContext().setAuthentication(
-                new OAuth2AuthenticationToken(principal, List.of(new SimpleGrantedAuthority("ROLE_VIEWER")), "passport"));
         MockHttpServletRequest browserReq = new MockHttpServletRequest("GET", "/jobs");
         MockHttpServletResponse browserResp = new MockHttpServletResponse();
         filter.doFilter(browserReq, browserResp, new MockFilterChain());

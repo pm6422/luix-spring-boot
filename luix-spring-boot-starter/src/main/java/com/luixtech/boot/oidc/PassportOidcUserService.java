@@ -22,7 +22,7 @@ import java.util.function.Function;
 import java.util.function.Supplier;
 
 /**
- * Reusable {@link OidcUserService} for Logto / Luixtech Passport applications.
+ * Reusable {@link OidcUserService} for Luix Passport applications.
  *
  * <p>Synchronizes OIDC claims into the application's {@link OidcAccountStore}, automatically flags the
  * very first user on an empty table, blocks disabled accounts with error code {@value #ACCOUNT_DISABLED_ERROR},
