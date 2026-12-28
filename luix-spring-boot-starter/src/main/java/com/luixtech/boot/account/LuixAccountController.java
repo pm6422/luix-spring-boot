@@ -2,6 +2,7 @@ package com.luixtech.boot.account;
 
 import com.luixtech.boot.web.ApiError;
 import com.luixtech.core.time.TimeZoneCatalog;
+import com.luixtech.core.time.TimeZoneOption;
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -83,11 +84,8 @@ public class LuixAccountController {
     }
 
     @GetMapping("/api/time-zones")
-    public ResponseEntity<List<Map<String, String>>> findSupportedTimezones() {
-        List<Map<String, String>> timezones = TimeZoneCatalog.listSupportedTimeZones().stream()
-                .map(opt -> Map.of("dictCode", opt.id(), "dictName", opt.label()))
-                .toList();
-        return ResponseEntity.ok(timezones);
+    public ResponseEntity<List<TimeZoneOption>> findSupportedTimeZones() {
+        return ResponseEntity.ok(TimeZoneCatalog.listSupportedTimeZones());
     }
 
     private Optional<LuixAppUser> resolveUser(HttpServletRequest request, Authentication authentication) {

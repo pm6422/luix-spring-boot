@@ -44,7 +44,7 @@ Lightweight, zero-bloat Java 25 and Spring Boot 4 toolkit shared across Luixtech
 | `POST /api/auth/backchannel-logout` | Back-channel logout URI in Passport |
 | `GET /api/users/me` | The signed-in user; 401 for a guest |
 | `PATCH /api/users/me` | Saves the display preferences that are in the body |
-| `GET /api/time-zones` | Time zones to choose from |
+| `GET /api/time-zones` | Time zones to choose from: `id`, `label`, `offset` |
 
 Every other address below `/api/users` is for admins, so permit `/api/users/me` for signed-in users first.
 

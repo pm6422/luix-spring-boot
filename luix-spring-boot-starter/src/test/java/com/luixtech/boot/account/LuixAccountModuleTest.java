@@ -3,6 +3,7 @@ package com.luixtech.boot.account;
 import com.luixtech.boot.oidc.OidcUserClaims;
 import com.luixtech.boot.oidc.PassportOidcUserService;
 import com.luixtech.boot.user.AdminUserGuardException;
+import com.luixtech.core.time.TimeZoneOption;
 import org.assertj.core.api.InstanceOfAssertFactories;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -267,7 +268,8 @@ class LuixAccountModuleTest {
                 Collections.singletonMap("timeZoneId", null), new MockHttpServletRequest(), auth).getBody())
                 .isEqualTo(new LuixAccountService.UserPreferences(null, "24H"));
 
-        assertThat(controller.findSupportedTimezones().getBody()).isNotEmpty();
+        assertThat(controller.findSupportedTimeZones().getBody())
+                .contains(new TimeZoneOption("Asia/Shanghai", "Asia/Shanghai (+08:00)", "+08:00"));
     }
 
     @Test
