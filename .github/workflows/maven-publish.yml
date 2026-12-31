@@ -66,6 +66,7 @@ jobs:
             -H "Title: luix-spring-boot v${VERSION} Published" \
             -H "Priority: default" \
             -H "Tags: package,green_circle" \
+            -H "Icon: https://luixtech.com/icon-512.png" \
             -H "Actions: view, Maven Central, https://central.sonatype.com/artifact/com.luixtech/luix-spring-boot-starter/${VERSION}" \
             --data-binary @- "$NTFY_CI_URL" <<EOF
           Artifacts: com.luixtech:luix-core & luix-spring-boot-starter (${VERSION})
@@ -88,6 +89,7 @@ jobs:
             -H "Title: luix-spring-boot Publish Failed" \
             -H "Priority: high" \
             -H "Tags: red_circle" \
+            -H "Icon: https://luixtech.com/icon-512.png" \
             -H "Actions: view, View Logs, ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}" \
             --data-binary @- "$NTFY_CI_URL" <<EOF
           Release ${VERSION:-unknown} failed to publish to Maven Central.
