@@ -53,46 +53,27 @@ jobs:
 
       - name: Notify ntfy on Success
         if: success()
-        env:
-          NTFY_CI_URL: ${{ secrets.NTFY_CI_URL }}
-        run: |
-          if [[ -z "$NTFY_CI_URL" ]]; then
-            echo "NTFY_CI_URL secret is not set; skipping ntfy notification."
-            exit 0
-          fi
-          VERSION="${{ steps.ver.outputs.version }}"
-          DURATION="$(( ($(date +%s) - START_TIME) / 60 ))m $(( ($(date +%s) - START_TIME) % 60 ))s"
-          curl -fsS \
-            -H "Title: luix-spring-boot v${VERSION} Published" \
-            -H "Priority: default" \
-            -H "Tags: package,green_circle" \
-            -H "Icon: https://luixtech.com/icon-512.png" \
-            -H "Actions: view, Maven Central, https://central.sonatype.com/artifact/com.luixtech/luix-spring-boot-starter/${VERSION}" \
-            --data-binary @- "$NTFY_CI_URL" <<EOF
-          Artifacts: com.luixtech:luix-core & luix-spring-boot-starter (${VERSION})
-          Auto-publish to Maven Central triggered.
-          Duration: ${DURATION}
-          EOF
+        uses: pm6422/luix-actions/notify@v1
+        with:
+          ntfy-url: ${{ secrets.NTFY_CI_URL }}
+          status: success
+          title: "luix-spring-boot v${{ steps.ver.outputs.version }} Published"
+          tags: package,green_circle
+          icon-url: https://luixtech.com/icon-512.png
+          link-label: Maven Central
+          link-url: https://central.sonatype.com/artifact/com.luixtech/luix-spring-boot-starter/${{ steps.ver.outputs.version }}
+          message: |-
+            Artifacts: com.luixtech:luix-core & luix-spring-boot-starter (${{ steps.ver.outputs.version }})
+            Auto-publish to Maven Central triggered.
+          start-time: ${{ env.START_TIME }}
 
       - name: Notify ntfy on Failure
         if: failure()
-        env:
-          NTFY_CI_URL: ${{ secrets.NTFY_CI_URL }}
-        run: |
-          if [[ -z "$NTFY_CI_URL" ]]; then
-            echo "NTFY_CI_URL secret is not set; skipping ntfy notification."
-            exit 0
-          fi
-          VERSION="${{ steps.ver.outputs.version }}"
-          DURATION="$(( ($(date +%s) - START_TIME) / 60 ))m $(( ($(date +%s) - START_TIME) % 60 ))s"
-          curl -fsS \
-            -H "Title: luix-spring-boot Publish Failed" \
-            -H "Priority: high" \
-            -H "Tags: red_circle" \
-            -H "Icon: https://luixtech.com/icon-512.png" \
-            -H "Actions: view, View Logs, ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}" \
-            --data-binary @- "$NTFY_CI_URL" <<EOF
-          Release ${VERSION:-unknown} failed to publish to Maven Central.
-          Duration: ${DURATION}
-          Check GitHub Actions logs for details.
-          EOF
+        uses: pm6422/luix-actions/notify@v1
+        with:
+          ntfy-url: ${{ secrets.NTFY_CI_URL }}
+          status: failure
+          title: "luix-spring-boot Publish Failed"
+          icon-url: https://luixtech.com/icon-512.png
+          message: Release ${{ steps.ver.outputs.version || 'unknown' }} failed to publish to Maven Central.
+          start-time: ${{ env.START_TIME }}
