@@ -1,16 +1,22 @@
 # luix-spring-boot
 
-Lightweight, zero-bloat Java 25 and Spring Boot 4 toolkit shared across Luixtech services (`sky-trading-api`, `luix-scheduler`, etc.).
+Small Java 25 and Spring Boot 4 toolkit for Luixtech services, the counterpart of [luix-go](https://github.com/pm6422/luix-go).
 
-## Design Principles
+## Usage
 
-- **Zero transitive bloat**: `luix-core` has **zero** runtime dependencies (pure JDK 25).
-- **Opt-in starter**: `luix-spring-boot-starter` marks all Spring Security / Web / jOOQ / Logback integrations as `<optional>true</optional>` and guards every bean with `@ConditionalOnClass` + `@ConditionalOnMissingBean`.
-- **No framework lock-in**: No `@Enable*` annotations, no forced `SecurityFilterChain`, no custom user table abstractions.
+```xml
+<dependency>
+    <groupId>com.luixtech</groupId>
+    <artifactId>luix-spring-boot-starter</artifactId>
+    <version>1.10.0</version>
+</dependency>
+```
+
+Without Spring, use `luix-core` with the same version; it has no dependencies. In the starter, all integrations are optional, and your own beans replace the provided ones.
 
 ## Modules
 
-### 1. `com.luixtech:luix-core` (Zero Runtime Dependencies)
+### `luix-core`
 
 | Package | Class | Purpose |
 |---|---|---|
@@ -19,7 +25,7 @@ Lightweight, zero-bloat Java 25 and Spring Boot 4 toolkit shared across Luixtech
 | `com.luixtech.core.ntfy` | `NtfyClient`, `NtfyMessage`, `NtfyAction` | Pure JDK `HttpClient` ntfy JSON API publisher with full UTF-8 / CJK / emoji support, Bearer auth, tags, icons, and view actions. |
 | `com.luixtech.core.time` | `TimeZoneCatalog`, `TimeZoneOption` | Canonical IANA time zone catalog with formatted UTC offsets, zone validation, and locale normalization. |
 
-### 2. `com.luixtech:luix-spring-boot-starter` (Spring Boot 4 Auto-Configuration)
+### `luix-spring-boot-starter`
 
 | Feature | Classes | Config Prefix |
 |---|---|---|
@@ -31,7 +37,7 @@ Lightweight, zero-bloat Java 25 and Spring Boot 4 toolkit shared across Luixtech
 | **Bounded `RestClient` Timeouts** | `RestClientTimeoutAutoConfiguration` | `luix.http.*` |
 | **jOOQ Helpers** | `JooqTypeSupport`, `JooqSortSupport` | Static utilities |
 
-### Addresses
+## Addresses
 
 `PassportSecurityConfigurer` and the account module (`luix.account.enabled=true`) use the same addresses as `luix-go`:
 
@@ -48,27 +54,9 @@ Lightweight, zero-bloat Java 25 and Spring Boot 4 toolkit shared across Luixtech
 
 Every other address below `/api/users` is for admins, so permit `/api/users/me` for signed-in users first.
 
-## Usage
+## Configuration
 
-```xml
-<dependency>
-    <groupId>com.luixtech</groupId>
-    <artifactId>luix-spring-boot-starter</artifactId>
-    <version>1.6.0</version>
-</dependency>
-```
-
-Or depend only on pure Java utilities without Spring:
-
-```xml
-<dependency>
-    <groupId>com.luixtech</groupId>
-    <artifactId>luix-core</artifactId>
-    <version>1.6.0</version>
-</dependency>
-```
-
-### Configuration Properties (all optional)
+Everything is optional:
 
 ```yaml
 luix:
@@ -92,21 +80,10 @@ luix:
       "[my-app:user]": ROLE_USER
 ```
 
-## Local Build & Publish to Maven Central
-
-### Local install (for testing in `sky-trading-api` / `luix-scheduler`)
+## Development
 
 ```bash
-./mvnw clean install -B
+./mvnw clean install -B      # installs a local version for testing in an application
 ```
 
-### Publish release to Sonatype Central Portal
-
-1. Ensure `~/.m2/settings.xml` has server `sonatype-central` with your Central Portal User Token credentials and a GPG key configured.
-2. Run:
-
-```bash
-./mvnw clean deploy -Prelease -Drevision=1.0.0 -B
-```
-
-Or push a git tag `v1.0.0` to trigger [.github/workflows/maven-publish.yml](.github/workflows/maven-publish.yml) (requires repo secrets `MAVEN_CENTRAL_USERNAME`, `MAVEN_CENTRAL_PASSWORD`, `MAVEN_GPG_PRIVATE_KEY`, `MAVEN_GPG_PASSPHRASE`).
+Push a tag such as `v1.0.0` to publish to Maven Central ([maven-publish.yml](.github/workflows/maven-publish.yml)). The repository needs the secrets `MAVEN_CENTRAL_USERNAME`, `MAVEN_CENTRAL_PASSWORD`, `MAVEN_GPG_PRIVATE_KEY` and `MAVEN_GPG_PASSPHRASE`.
