@@ -33,6 +33,8 @@ import java.nio.charset.StandardCharsets;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
+import java.util.regex.Pattern;
 
 /**
  * Reusable Spring Security 7 helpers for Luix Passport OIDC clients and resource servers.
@@ -40,6 +42,10 @@ import java.util.Objects;
 public final class PassportOidcSupport {
 
     private static final String LOGIN_REQUIRED = "login_required";
+
+    private static final Pattern LANGUAGE_TAG = Pattern.compile("[A-Za-z]{2,8}(-[A-Za-z0-9]{1,8})*");
+
+    private static final Set<String> THEMES = Set.of("dark", "light", "system");
 
     private static final Logger log = LoggerFactory.getLogger(PassportOidcSupport.class);
 
@@ -76,7 +82,9 @@ public final class PassportOidcSupport {
 
     /**
      * Creates an {@link OAuth2AuthorizationRequestResolver} that signs in at {@link PassportPaths#LOGIN}, returns to
-     * {@code redirectUri} and forwards the {@code prompt} query parameter (e.g. {@code ?prompt=login}) to the provider.
+     * {@code redirectUri} and forwards the query parameters {@code prompt} (e.g. {@code ?prompt=login}),
+     * {@code theme} ({@code dark}, {@code light} or {@code system}) and {@code lang} (as {@code ui_locales}) to the
+     * provider, so that its sign-in page looks like the application.
      */
     public static OAuth2AuthorizationRequestResolver authorizationRequestResolver(
             ClientRegistrationRepository clientRegistrationRepository,
@@ -98,12 +106,22 @@ public final class PassportOidcSupport {
             @Override
             public OAuth2AuthorizationRequest resolve(HttpServletRequest request, String clientRegistrationId) {
                 OAuth2AuthorizationRequest resolved = delegate.resolve(request, clientRegistrationId);
-                String prompt = request.getParameter("prompt");
-                if (resolved == null || prompt == null || prompt.isBlank()) {
-                    return resolved;
+                if (resolved == null) {
+                    return null;
                 }
                 Map<String, Object> additionalParameters = new HashMap<>(resolved.getAdditionalParameters());
-                additionalParameters.put("prompt", prompt.trim());
+                String prompt = request.getParameter("prompt");
+                if (prompt != null && !prompt.isBlank()) {
+                    additionalParameters.put("prompt", prompt.trim());
+                }
+                String lang = request.getParameter("lang");
+                if (lang != null && LANGUAGE_TAG.matcher(lang.trim()).matches()) {
+                    additionalParameters.put("ui_locales", lang.trim());
+                }
+                String theme = request.getParameter("theme");
+                if (theme != null && THEMES.contains(theme)) {
+                    additionalParameters.put("theme", theme);
+                }
                 return OAuth2AuthorizationRequest.from(resolved)
                         .additionalParameters(additionalParameters)
                         .build();

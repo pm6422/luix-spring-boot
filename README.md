@@ -44,7 +44,7 @@ Without Spring, use `luix-core` with the same version; it has no dependencies. I
 | Address | Purpose |
 |---|---|
 | `GET /api/auth/config` | How to sign in: `mode`, `oidcLoginUrl`, `oidcOrigin`, `rolesManaged`; must be permitted for guests |
-| `GET /api/auth/login` | Goes to Passport |
+| `GET /api/auth/login` | Goes to Passport; passes on `prompt`, `theme` (`dark`, `light`, `system`) and `lang` (as `ui_locales`) |
 | `GET /api/auth/callback` | Redirect URI in Passport |
 | `POST /api/auth/logout` | Signs out |
 | `POST /api/auth/backchannel-logout` | Back-channel logout URI in Passport |

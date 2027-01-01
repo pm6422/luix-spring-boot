@@ -26,7 +26,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 class PassportOidcSupportTest {
 
     @Test
-    void signsInAtTheSharedAddressAndForwardsPrompt() {
+    void signsInAtTheSharedAddressAndForwardsPromptLanguageAndTheme() {
         ClientRegistration registration = ClientRegistration.withRegistrationId("passport")
                 .clientId("cid")
                 .authorizationGrantType(AuthorizationGrantType.AUTHORIZATION_CODE)
@@ -41,14 +41,25 @@ class PassportOidcSupportTest {
         assertThat(resolver.resolve(new MockHttpServletRequest("GET", "/api/auth/config"))).isNull();
         MockHttpServletRequest request = new MockHttpServletRequest("GET", "/api/auth/login");
         request.setParameter("prompt", "login");
+        request.setParameter("lang", "zh-CN");
+        request.setParameter("theme", "dark");
 
         OAuth2AuthorizationRequest resolved = resolver.resolve(request);
         assertThat(resolved).isNotNull();
-        assertThat(resolved.getAdditionalParameters()).containsEntry("prompt", "login");
+        assertThat(resolved.getAdditionalParameters()).containsEntry("prompt", "login")
+                .containsEntry("ui_locales", "zh-CN").containsEntry("theme", "dark");
         assertThat(resolved.getRedirectUri()).isEqualTo("https://app.example.com/api/auth/callback");
         assertThat(resolved.getAuthorizationRequestUri())
                 .contains("prompt=login")
+                .contains("ui_locales=zh-CN")
+                .contains("theme=dark")
                 .contains("redirect_uri=https://app.example.com/api/auth/callback");
+
+        MockHttpServletRequest invalid = new MockHttpServletRequest("GET", "/api/auth/login");
+        invalid.setParameter("lang", "a b");
+        invalid.setParameter("theme", "pink");
+        assertThat(resolver.resolve(invalid).getAdditionalParameters())
+                .doesNotContainKeys("prompt", "ui_locales", "theme");
     }
 
     @Test
